@@ -56,40 +56,34 @@ final class Lightning {
     }
 }
 
-/// The robot's window: lightning around him, and a flash when he transforms.
-final class RobotPanel: PetPanel {
-    private let lightning = Lightning(arcs: 5)
-    private let flash = CAShapeLayer()
-    private var flashed = false
+/// A ring of light that spreads and fades.
+final class Ring {
+    private let layer = CAShapeLayer()
+    private var seen = 0
 
-    override init() {
-        super.init()
-        if let layer = contentView?.layer { lightning.add(to: layer) }
-        flash.fillColor = nil
-        flash.strokeColor = NSColor(red: 0.62, green: 0.92, blue: 1, alpha: 1).cgColor
-        flash.lineWidth = 5
-        flash.opacity = 0
-        flash.zPosition = 2
-        contentView?.layer?.addSublayer(flash)
+    init(color: NSColor) {
+        layer.fillColor = nil
+        layer.strokeColor = color.cgColor
+        layer.lineWidth = 5
+        layer.opacity = 0
+        layer.zPosition = 2
     }
 
-    func render(_ brain: RobotBrain, now: Double) {
-        super.render(brain)
-        let middle = CGPoint(x: frame.width / 2, y: ground + 40 * brain.scale)
+    func add(to host: CALayer) { host.addSublayer(layer) }
+
+    /// Plays whenever the counter has moved on.
+    func update(count: Int, at middle: CGPoint, scale: CGFloat) {
+        if count > seen { play(at: middle, scale: scale) }
+        seen = count
+    }
+
+    func play(at middle: CGPoint, scale: CGFloat, delay: Double = 0) {
+        let r = 30 * scale
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        lightning.update(charge: brain.charge < 0.03 ? 0 : brain.charge, scale: brain.scale, middle: middle, now: now)
+        layer.path = CGPath(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r), transform: nil)
+        layer.position = middle
         CATransaction.commit()
-        if brain.isTransforming, !flashed { ripple(at: middle, scale: brain.scale) }
-        flashed = brain.isTransforming
-        // The next form is known a moment before it shows.
-        if let next = brain.upcoming { for anim in ["idle", "act", "move"] { SheetStore.shared.prepare("bot_\(next.rawValue)_\(anim)") } }
-    }
-
-    private func ripple(at middle: CGPoint, scale: CGFloat) {
-        let r = 30 * scale
-        flash.path = CGPath(ellipseIn: CGRect(x: -r, y: -r, width: 2 * r, height: 2 * r), transform: nil)
-        flash.position = middle
         let grow = CABasicAnimation(keyPath: "transform.scale"), fade = CABasicAnimation(keyPath: "opacity")
         grow.fromValue = 0.3
         grow.toValue = 2.3
@@ -98,9 +92,67 @@ final class RobotPanel: PetPanel {
         let both = CAAnimationGroup()
         both.animations = [grow, fade]
         both.duration = 0.55
-        both.beginTime = CACurrentMediaTime() + 0.2
+        both.beginTime = CACurrentMediaTime() + delay
         both.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        flash.add(both, forKey: "ripple")
+        layer.add(both, forKey: "ripple")
+    }
+}
+
+/// A row of dots below a fighter, one for every hit it can still take.
+final class Pips {
+    private var dots: [CALayer] = []
+    private weak var host: CALayer?
+    private var shown: (hearts: Hearts?, scale: CGFloat, at: CGPoint)?
+
+    func add(to host: CALayer) { self.host = host }
+
+    func show(_ hearts: Hearts?, at middle: CGPoint, scale: CGFloat) {
+        if let shown, shown.hearts == hearts, shown.scale == scale, shown.at == middle { return }
+        shown = (hearts, scale, middle)
+        let count = hearts?.of ?? 0
+        while dots.count < count {
+            let dot = CALayer()
+            dot.borderColor = NSColor(red: 0.05, green: 0.08, blue: 0.24, alpha: 1).cgColor
+            dot.borderWidth = 1.5
+            dot.zPosition = 3
+            host?.addSublayer(dot)
+            dots.append(dot)
+        }
+        let side = max(6, 8 * scale)
+        for (i, dot) in dots.enumerated() {
+            dot.isHidden = i >= count
+            guard let hearts, i < count else { continue }
+            dot.cornerRadius = side / 2
+            dot.frame = CGRect(x: middle.x + (CGFloat(i) - CGFloat(count - 1) / 2) * (side + 3) - side / 2, y: middle.y - side, width: side, height: side)
+            dot.backgroundColor = (i < hearts.left ? NSColor(red: 1, green: 0.38, blue: 0.40, alpha: 1) : NSColor(white: 1, alpha: 0.7)).cgColor
+        }
+    }
+}
+
+/// The robot's window: lightning around him, and a flash when he transforms.
+final class RobotPanel: PetPanel {
+    private let lightning = Lightning(arcs: 5)
+    private let ring = Ring(color: NSColor(red: 0.62, green: 0.92, blue: 1, alpha: 1))
+    private let pips = Pips()
+    private var flashed = false
+
+    override init() {
+        super.init()
+        if let layer = contentView?.layer { lightning.add(to: layer); ring.add(to: layer); pips.add(to: layer) }
+    }
+
+    func render(_ brain: RobotBrain, now: Double) {
+        super.render(brain)
+        let middle = CGPoint(x: frame.width / 2, y: ground + 40 * brain.scale)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        lightning.update(charge: brain.charge < 0.03 ? 0 : brain.charge, scale: brain.scale, middle: middle, now: now)
+        pips.show(brain.hearts, at: CGPoint(x: frame.width / 2, y: ground - 5), scale: brain.scale)
+        CATransaction.commit()
+        if brain.isTransforming, !flashed { ring.play(at: middle, scale: brain.scale, delay: 0.2) }
+        flashed = brain.isTransforming
+        // The next form is known a moment before it shows.
+        if let next = brain.upcoming { for anim in ["idle", "act", "move"] { SheetStore.shared.prepare("bot_\(next.rawValue)_\(anim)") } }
     }
 
     func updateTouch(_ brain: RobotBrain, mouse: CGPoint, buttons: Int) {
@@ -110,30 +162,42 @@ final class RobotPanel: PetPanel {
 
 /// The bug's window, with a pip for every hit it can still take.
 final class FoePanel: PetPanel {
-    private let pips = (0..<3).map { _ in CALayer() }
+    private let pips = Pips()
 
     override init() {
         super.init()
-        for pip in pips {
-            pip.borderColor = NSColor(red: 0.05, green: 0.08, blue: 0.24, alpha: 1).cgColor
-            pip.borderWidth = 1.5
-            contentView?.layer?.addSublayer(pip)
-        }
+        if let layer = contentView?.layer { pips.add(to: layer) }
     }
 
     func render(_ foe: Foe, scale: CGFloat) {
         super.render(foe)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let side = max(6, 8 * scale)
-        for (i, pip) in pips.enumerated() {
-            pip.isHidden = !foe.isAlive || foe.turn < 1
-            pip.cornerRadius = side / 2
-            pip.frame = CGRect(x: frame.width / 2 + (CGFloat(i) - 1) * (side + 3) - side / 2, y: ground - side - 5, width: side, height: side)
-            pip.backgroundColor = (i < foe.hits ? NSColor(red: 1, green: 0.38, blue: 0.40, alpha: 1) : NSColor(white: 1, alpha: 0.7)).cgColor
-        }
+        pips.show(foe.isAlive && foe.turn >= 1 ? Hearts(left: foe.hits, of: 3) : nil, at: CGPoint(x: frame.width / 2, y: ground - 5), scale: scale)
         CATransaction.commit()
     }
 
     func updateTouch(_ foe: Foe, mouse: CGPoint, buttons: Int) { letThrough(!(touch.isPressed || (buttons == 0 && foe.isTouching(mouse)))) }
+}
+
+/// Window of a rogue office machine: rings when it makes a noise.
+final class RoguePanel: PetPanel {
+    private let pips = Pips()
+    private let ring = Ring(color: NSColor(red: 1, green: 0.50, blue: 0.30, alpha: 1))
+
+    override init() {
+        super.init()
+        if let layer = contentView?.layer { pips.add(to: layer); ring.add(to: layer) }
+    }
+
+    func render(_ rogue: Rogue) {
+        super.render(rogue)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        pips.show(rogue.isAlive ? Hearts(left: rogue.hits, of: rogue.kind.strength) : nil, at: CGPoint(x: frame.width / 2, y: ground - 5), scale: rogue.scale)
+        CATransaction.commit()
+        ring.update(count: rogue.flashes, at: CGPoint(x: frame.width / 2, y: ground + 50 * rogue.scale * rogue.size), scale: rogue.scale * 2)
+    }
+
+    func updateTouch(_ rogue: Rogue, mouse: CGPoint, buttons: Int) { letThrough(!(touch.isPressed || (buttons == 0 && rogue.isTouching(mouse)))) }
 }

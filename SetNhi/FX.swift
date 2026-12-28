@@ -1,8 +1,17 @@
 import Foundation
 
-/// Icons in fx.png, left to right. Same order as tools/fx_render.c.
+/// Icons, left to right in the order of tools/fx_render.c: first those in fx.png, which Windows uses as well, then those in fx_more.png.
 enum FXKind: Int, CaseIterable {
     case heart, star, note, zzz, dust, stink, sparkle, drop, bone, ghost, bang, swirl, file, disk, bolt, keyboard, ball, question
+    case cup, brokenCup, dream, fish, wave, paper, laser, mound, envelope, firework
+
+    private static let shared = 18
+    var isExtra: Bool { rawValue >= Self.shared }
+    /// Where the icon is in its strip, as fractions of the width.
+    var span: (start: Double, width: Double) {
+        let count = isExtra ? Self.allCases.count - Self.shared : Self.shared, index = isExtra ? rawValue - Self.shared : rawValue
+        return (Double(index) / Double(count), 1 / Double(count))
+    }
 }
 
 /// Small world-space particle system. Particles stay where they were dropped while the robot runs on.

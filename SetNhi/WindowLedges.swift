@@ -4,8 +4,9 @@ import AppKit
 /// permission; titles and contents are never asked for.
 enum WindowLedges {
     /// Takes some milliseconds with many windows open, so call it off the main thread. `top`: upper edge of the main screen.
-    static func current(minimum: CGFloat, top: CGFloat) -> [Ledge] {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
+    /// Also tells whether an app fills a whole screen.
+    static func current(minimum: CGFloat, top: CGFloat, screens: [CGRect] = []) -> (ledges: [Ledge], isFull: Bool) {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return ([], false) }
         let own = ProcessInfo.processInfo.processIdentifier
         let windows: [(id: Int, frame: CGRect)] = list.compactMap { info in
             guard info[kCGWindowLayer as String] as? Int == 0, info[kCGWindowOwnerPID as String] as? Int32 != own,
@@ -16,7 +17,19 @@ enum WindowLedges {
             // Quartz counts from the top of the main screen, AppKit from its bottom.
             return (id, CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height))
         }
-        return Ledge.visible(windows: windows, minimum: minimum)
+        // In full screen the menu bar is gone as well, which tells it from a window that is only large.
+        let bars: [CGRect] = list.compactMap { info in
+            guard info[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.mainMenuWindow)), let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: bounds) else { return nil }
+            return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
+        }
+        return (Ledge.visible(windows: windows, minimum: minimum), screens.contains { isFull($0, windows: windows.map(\.frame), bars: bars) })
+    }
+
+    static func isFull(_ screen: CGRect, windows: [CGRect], bars: [CGRect]) -> Bool {
+        // The strip beside a notch stays free.
+        windows.contains { $0.minX <= screen.minX + 1 && $0.maxX >= screen.maxX - 1 && $0.minY <= screen.minY + 1 && $0.maxY >= screen.maxY - 42 }
+            && !bars.contains { $0.intersects(screen) && $0.width > screen.width * 0.8 }
     }
 }
 

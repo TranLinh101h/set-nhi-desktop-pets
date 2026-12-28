@@ -48,6 +48,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cat: Pet?
     private var duo: Duo?
     private lazy var encounters = Encounters(robot: brain, pets: [])
+    private lazy var battle = Battle(robot: brain, pets: [])
+    private lazy var party = Party(robot: brain, pets: [])
+    private lazy var director = Director(encounters: encounters, battle: battle, party: party)
+    private var roguePanel: RoguePanel?
+    private var toyPanels: [ToyPanel] = []
+    private var ropePanel: RopePanel?
+    private var onStage: Set<String> = []       // whose fighting sheets are in memory
+    private var hasFullScreen = false
+    private var idle = 0.0                      // seconds since the user touched anything
+    private var idleAt = 0.0
     private var ballPanel: BallPanel?
     private var playtime: Playtime?
     private var clickMonitor: Any?
@@ -78,7 +88,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if let form { self.brain.become(form) } else { self.brain.becomeAny() }
             self.setFast(true)
         }
-        settings.releaseFoe = { [weak self] in self?.brain.releaseFoe(); self?.setFast(true) }
+        settings.releaseFoe = { [weak self] in
+            guard let self else { return }
+            self.director.clear()
+            self.brain.releaseFoe()
+            self.setFast(true)
+        }
+        connectShows()
         settings.addReminder = { [weak self] text, minutes in
             guard let self else { return }
             self.reminders.add(text, at: Date().addingTimeInterval(Double(minutes) * 60))
@@ -125,15 +141,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let mind = self.pet(self.settings.chosen)?.brain.mind
             let thought = self.settings.showsPet ? mind?.thought ?? "" : self.brain.thought
             if self.settings.thought != thought { self.settings.thought = thought }
-            if let mind, self.settings.needs != mind.needs { self.settings.needs = mind.needs }
+            if let mind {
+                if self.settings.needs != mind.needs { self.settings.needs = mind.needs }
+                if self.settings.power != mind.power { self.settings.power = mind.power }
+                if self.settings.hasStash != (mind.stash != nil) { self.settings.hasStash = mind.stash != nil }
+                let title = mind.traits.title
+                if self.settings.trait != title { self.settings.trait = title }
+            }
             if self.settings.form != self.brain.form { self.settings.form = self.brain.form }
         }
         settings.toggleVisible = { [weak self] in self?.toggleVisible() }
         settings.loginItem = ({ SMAppService.mainApp.status == .enabled }, { [weak self] in self?.setLoginItem($0) })
 
         settings.perform = { [weak self] trick in self?.pet(self?.settings.chosen ?? .corgi)?.brain.perform(trick); self?.setFast(true) }
-        settings.playTogether = { [weak self] game in self?.playtime?.stop(); self?.duo?.play(game); self?.setFast(true) }
-        settings.playWithRobot = { [weak self] game in self?.playtime?.stop(); self?.encounters.play(game); self?.setFast(true) }
+        settings.playTogether = { [weak self] game in self?.begin(.duo(game)) }
+        settings.playWithRobot = { [weak self] game in self?.begin(.meet(game)) }
         settings.throwBall = { [weak self] in self?.throwBall() }
         settings.putBallAway = { [weak self] in self?.putBallAway() }
         // Mouse-only global monitors need no permission.
@@ -156,7 +178,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         panel.touch.onPickUp = { [weak self] in self?.brain.pickUp(); self?.setFast(true) }
         panel.touch.onLetGo = { [weak self] in self?.brain.letGo() }
-        panel.touch.onPoke = { [weak self] in self?.brain.poke(); self?.setFast(true) }
+        panel.touch.onPoke = { [weak self] in
+            guard let self else { return }
+            // In the middle of a match a click is a cheer.
+            if !self.battle.cheer(for: self.brain), !self.party.cheer(for: self.brain) { self.brain.poke() }
+            self.setFast(true)
+        }
         panel.touch.onMenu = { [weak self] in self?.settings.page = .warrior; self?.togglePopover() }
         badges.onChange = { [weak self] unread, fresh in
             guard let self else { return }
@@ -169,11 +196,94 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.setFast(true)
         }
         watcher.onEvent = { [weak self] event in
+            if case .keys(let count) = event { self?.director.presence.pressed(count) }
             guard let self, self.settings.react, self.isShowing else { return }
             self.react(to: event)
             self.setFast(true)
         }
         watcher.start()
+    }
+
+    // MARK: Shows
+
+    private func connectShows() {
+        settings.playParty = { [weak self] game in self?.begin(.party(game)) }
+        settings.releaseRogue = { [weak self] kind in self?.begin(.rogue(kind)) }
+        settings.transformPet = { [weak self] in
+            guard let self, let pet = self.pet(self.settings.chosen)?.brain else { return }
+            self.director.clear()
+            // Against the robot if he is there, else alone.
+            if !self.battle.spar(pet) { self.battle.pose(pet) }
+            self.setFast(true)
+        }
+        settings.runErrand = { [weak self] errand in
+            guard let self, let pet = self.pet(self.settings.chosen)?.brain else { return }
+            self.director.clear()
+            pet.run(errand)
+            self.setFast(true)
+        }
+        director.onClear = { [weak self] in self?.playtime?.stop() }
+        brain.onFoeTime = { [weak self] in self?.director.foeTime() ?? false }
+        battle.onRogue = { [weak self] rogue in self?.show(rogue) }
+        battle.onEnd = { [weak self] kind, won in
+            guard let self, won, case .rogue(let machine) = kind else { return }
+            self.settings.beaten += 1
+            if self.settings.talk { self.roguePanel?.say(machine.isBoss ? "Deadline đã bị hạ!" : "Đã hạ \(machine.title)!") }
+        }
+        if let data = UserDefaults.standard.data(forKey: "habits"), let habits = try? JSONDecoder().decode(Habits.self, from: data) { director.habits = habits }
+        encounters.bonds = [.corgi: UserDefaults.standard.object(forKey: "bond.robot.corgi") as? Double ?? 0.5, .cat: UserDefaults.standard.object(forKey: "bond.robot.cat") as? Double ?? 0.5]
+        director.bossDay = UserDefaults.standard.object(forKey: "bossDay") as? Int ?? -1
+    }
+
+    /// Something the user asked for in the control panel.
+    private func begin(_ show: Director.Show) {
+        director.clear()
+        if case .party(.laser) = show { party.play(.laser, guided: true) } else { director.start(show) }
+        setFast(true)
+    }
+
+    private func show(_ rogue: Rogue) {
+        let window = RoguePanel()
+        window.setScale(settings.scale * rogue.size)
+        window.touch.onPoke = { [weak self, weak rogue] in
+            guard let self, let rogue else { return }
+            rogue.strike(from: Bool.random() ? 1 : -1)
+            self.setFast(true)
+        }
+        rogue.onSay = { [weak self, weak window] text in if self?.settings.talk == true { window?.say(text) } }
+        roguePanel?.orderOut(nil)
+        roguePanel = window
+        frontToBack = []
+        if isShowing { window.orderFrontRegardless() }
+        setFast(true)
+    }
+
+    /// Fighters need other sheets than strollers. The big ones for walking make room meanwhile.
+    private func prepareSheets() {
+        let heroes = Set(battle.fighters.map(\.mind.species)), small = settings.scale <= 0.5
+        var names: Set<String> = settings.robot ? ["bot_spark_idle", "bot_spark_move"] : []
+        for species in [Species.corgi, .cat] where species == .cat ? settings.cat : settings.corgi {
+            let anims: [Anim] = heroes.contains(species) ? [.idle] + Anim.hero : small ? [.idle, .walk, .run, .sit, .shock, .look] : [.idle, .walk]
+            names.formUnion(anims.map { species.prefix + $0.rawValue })
+        }
+        if let rogue = battle.rogue { names.formUnion(Rogue.sheets(rogue.kind)) }
+        SheetStore.shared.keep(names)
+    }
+
+    private func showToys() {
+        for (i, toy) in party.toys.enumerated() {
+            if i == toyPanels.count { toyPanels.append(ToyPanel()) }
+            let window = toyPanels[i]
+            window.render(toy)
+            if !window.isVisible { window.orderFrontRegardless() }
+        }
+        for window in toyPanels.dropFirst(party.toys.count) where window.isVisible { window.orderOut(nil) }
+        if let rope = party.rope {
+            let window = ropePanel ?? RopePanel()
+            ropePanel = window
+            window.render(rope, scale: settings.scale)
+            if !window.isVisible { window.orderFrontRegardless() }
+        } else if ropePanel?.isVisible == true { ropePanel?.orderOut(nil) }
     }
 
     private func show(_ foe: Foe) {
@@ -326,6 +436,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 duo?.bond = UserDefaults.standard.object(forKey: "bond") as? Double ?? 0.5
             }
             encounters.pets = pets.map(\.brain)
+            battle.pets = pets.map(\.brain)
+            party.pets = pets.map(\.brain)
+            director.pets = pets.map(\.brain)
+            director.duo = duo
             if let ball = playtime?.ball {
                 if pets.isEmpty { putBallAway() } else { playtime = Playtime(ball: ball, pets: pets.map(\.brain)) }
             }
@@ -334,6 +448,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         guard encounters.isOn != settings.robot || panel.isVisible != (settings.robot && isShowing) else { return }
         encounters.isOn = settings.robot
+        battle.hasRobot = settings.robot
+        party.hasRobot = settings.robot
+        director.hasRobot = settings.robot
         if settings.robot, isShowing { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
         if !settings.robot { foePanel?.orderOut(nil); if focusEnds != nil { focus(0) } }
         frontToBack = []
@@ -345,7 +462,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         brain.onHush = { [weak window] in window?.hush() }
         window.touch.onPickUp = { [weak self, weak brain] in brain?.pickUp(); self?.setFast(true) }
         window.touch.onLetGo = { [weak brain] in brain?.letGo() }
-        window.touch.onPoke = { [weak self, weak brain] in brain?.poke(); self?.setFast(true) }
+        window.touch.onPoke = { [weak self, weak brain] in
+            guard let self, let brain else { return }
+            if !self.battle.cheer(for: brain), !self.party.cheer(for: brain) { brain.poke() }
+            self.setFast(true)
+        }
         window.touch.onMenu = { [weak self] in
             self?.settings.chosen = pet.species
             self?.settings.page = .pets
@@ -357,20 +478,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
            let memory = try? JSONDecoder().decode(Memory.self, from: data) {
             brain.mind.needs = memory.needs
             brain.mind.favorite = memory.favorite
+            // Missing in what older versions saved.
+            if let traits = memory.traits { brain.mind.traits = traits }
+            if let tricks = memory.tricks { brain.mind.tricks = tricks }
+            brain.mind.stash = memory.stash
+            if let power = memory.power { brain.mind.store(power) }
             brain.mind.catchUp(hours: Date().timeIntervalSince(memory.date) / 3_600)
         }
         brain.place(at: CGPoint(x: pet.species == .cat ? area.maxX - 90 : area.minX + 90, y: area.minY + 40))
         if isShowing { window.orderFrontRegardless() }
     }
 
-    private struct Memory: Codable { var needs: Needs; var favorite: CGPoint?; var date: Date }
+    private struct Memory: Codable {
+        var needs: Needs
+        var favorite: CGPoint?
+        var date: Date
+        var traits: Traits?
+        var tricks: [String: Double]?
+        var stash: Stash?
+        var power: Double?
+    }
 
     private func save() {
         for pet in pets {
             let mind = pet.brain.mind
-            if let data = try? JSONEncoder().encode(Memory(needs: mind.needs, favorite: mind.favorite, date: Date())) { UserDefaults.standard.set(data, forKey: "memory.\(pet.species.rawValue)") }
+            if let data = try? JSONEncoder().encode(Memory(needs: mind.needs, favorite: mind.favorite, date: Date(), traits: mind.traits, tricks: mind.tricks, stash: mind.stash, power: mind.power)) { UserDefaults.standard.set(data, forKey: "memory.\(pet.species.rawValue)") }
         }
         if let duo { UserDefaults.standard.set(duo.bond, forKey: "bond") }
+        for (species, bond) in encounters.bonds { UserDefaults.standard.set(bond, forKey: "bond.robot.\(species.rawValue)") }
+        if let data = try? JSONEncoder().encode(director.habits) { UserDefaults.standard.set(data, forKey: "habits") }
+        UserDefaults.standard.set(director.bossDay, forKey: "bossDay")
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -401,6 +538,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func throwBall() {
         guard !pets.isEmpty else { return }
+        director.clear()
         if playtime == nil {
             let area = NSScreen.main?.visibleFrame ?? .zero
             let ball = Ball(position: CGPoint(x: area.midX + .random(in: -200...200), y: area.midY)), window = BallPanel()
@@ -432,16 +570,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applySettings() {
         brain.autoForms = settings.autoForms
         brain.autoFoes = settings.foes
+        director.allowsRogues = settings.foes
         SheetStore.shared.fit(points: PetPanel.cellPoints * settings.scale, backing: NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
-        SheetStore.shared.keep(Set((settings.robot ? ["bot_spark_idle", "bot_spark_move"] : []) + [Species.corgi, .cat].filter { $0 == .cat ? settings.cat : settings.corgi }
-            .flatMap { species in (settings.scale <= 0.5 ? ["idle", "walk", "run", "sit", "shock"] : ["idle", "walk"]).map { species.prefix + $0 } })) // big sheets are loaded when needed
         castChanged()
+        prepareSheets()                         // the others are loaded when needed
         playtime?.ball.scale = settings.scale
         for pet in pets {
             pet.brain.autoTricks = settings.autoForms
             if pet.species == .corgi { pet.brain.roams = !settings.follow }
+            pet.brain.isSmooth = settings.scale <= 0.5
             if pet.brain.scale != settings.scale || !pet.isSized {
                 pet.isSized = true
+                director.clear()
                 pet.brain.scale = settings.scale
                 pet.panel.setScale(settings.scale)
             }
@@ -523,9 +663,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let raw = now - lastTick, dt = min(raw, 0.1), robot = settings.robot
+        if now >= idleAt {
+            idleAt = now + 1
+            idle = [CGEventType.keyDown, .mouseMoved, .leftMouseDown, .scrollWheel].map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
+        }
+        director.tick(dt: dt, idle: idle, isFocusing: focusEnds != nil, hasFullScreen: hasFullScreen && settings.restful)
         duo?.tick(dt: dt)
         playtime?.tick(dt: dt, cursor: mouse)
         encounters.tick(dt: dt)
+        battle.tick(dt: dt)
+        party.tick(dt: dt, cursor: mouse)
+        let fighting = Set(battle.fighters.map(\.mind.species.rawValue) + (battle.rogue.map { ["\($0.kind)"] } ?? []))
+        if fighting != onStage { onStage = fighting; prepareSheets() }
         for pet in pets {
             if buttons & 1 == 0 { pet.panel.touch.finish() }
             pet.brain.tick(dt: raw, cursor: mouse)
@@ -535,6 +684,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             brain.tick(dt: raw, cursor: mouse)
         }
         encounters.settle()
+        battle.settle()
         lastTick = now
         for pet in pets {
             pet.panel.render(pet.brain, now: now)
@@ -558,21 +708,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 foePanel = nil
             }
         }
+        if let window = roguePanel {
+            if let rogue = battle.rogue {
+                if buttons & 1 == 0 { window.touch.finish() }
+                window.render(rogue)
+                window.updateTouch(rogue, mouse: mouse, buttons: buttons)
+            } else {
+                window.orderOut(nil)
+                roguePanel = nil
+                frontToBack = []
+            }
+        }
+        showToys()
         stack()
         let ballRolls = playtime.map { $0.isPlaying || ($0.ball.isMoving && !$0.ball.inMouth) } ?? false
-        setFast((robot && brain.isLively) || ballRolls || pets.contains { $0.brain.isLively })
+        setFast((robot && brain.isLively) || ballRolls || battle.isOn || battle.rogue != nil || party.game != nil || pets.contains { $0.brain.isLively })
     }
 
     private func findLedges() {
         guard !isFindingLedges, let top = NSScreen.screens.first?.frame.maxY else { return }
         isFindingLedges = true
-        let minimum = 130 * settings.scale
+        let minimum = 130 * settings.scale, screens = NSScreen.screens.map(\.frame)
         ledgeQueue.async { [weak self] in
-            let ledges = WindowLedges.current(minimum: minimum, top: top)
+            let (ledges, isFull) = WindowLedges.current(minimum: minimum, top: top, screens: screens)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.isFindingLedges = false
+                    self.hasFullScreen = isFull
+                    if self.party.ledges != ledges { self.party.ledges = ledges }
                     if self.brain.ledges != ledges { self.brain.ledges = ledges }
                     for pet in self.pets where pet.brain.ledges != ledges { pet.brain.ledges = ledges }
                 }
@@ -583,8 +747,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Whoever stands lower on the screen is closer to the viewer.
     private func stack() {
         guard isShowing else { return }
-        var all: [(species: Species, y: CGFloat, window: NSPanel)] = pets.map { ($0.species, $0.brain.position.y, $0.panel) }
-        if settings.robot { all.append((.robot, brain.position.y - (encounters.isRiding ? 12 : 0), panel)) }
+        // Riders are drawn in front of whoever carries them.
+        let isRidden = battle.rogue?.isSpinning == true
+        var all: [(species: Species, y: CGFloat, window: NSPanel)] = pets.map { ($0.species, $0.brain.position.y - ($0.species == .cat && (battle.isTower || isRidden) ? 30 : 0), $0.panel) }
+        if settings.robot { all.append((.robot, brain.position.y - (encounters.isRiding || battle.isTower ? 12 : 0), panel)) }
+        if let rogue = battle.rogue, let roguePanel { all.append((.rogue, rogue.position.y, roguePanel)) }
         guard all.count > 1 else { return }
         // Nearly level ones keep their order, so they do not flicker.
         var order = frontToBack.compactMap { name in all.first { $0.species == name } }
@@ -628,6 +795,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if isShowing {
             if settings.robot { panel.orderFrontRegardless(); foePanel?.orderFrontRegardless() }
             pets.forEach { $0.panel.orderFrontRegardless() }
+            roguePanel?.orderFrontRegardless()
             ballPanel?.orderFrontRegardless()
             frontToBack = []
             startLoop()
@@ -637,6 +805,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             foePanel?.orderOut(nil)
             pets.forEach { $0.panel.orderOut(nil) }
             ballPanel?.orderOut(nil)
+            roguePanel?.orderOut(nil)
+            toyPanels.forEach { $0.orderOut(nil) }
+            ropePanel?.orderOut(nil)
         }
         settings.isVisible = isShowing
     }

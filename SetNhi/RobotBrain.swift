@@ -36,6 +36,8 @@ final class RobotBrain: Drawable {
     /// Lets a bug in now and then.
     var autoFoes = true
     var onFoe: (Foe) -> Void = { _ in }
+    /// Asked when it is time for a bug. True when something else came instead.
+    var onFoeTime: () -> Bool = { false }
     var onWin: () -> Void = {}
     /// Fires from his weapon at a point on the screen: from, to, big.
     var onShot: (CGPoint, CGPoint, Bool) -> Void = { _, _, _ in }
@@ -94,8 +96,10 @@ final class RobotBrain: Drawable {
     private var announceUntil = 0.0
     private var snoozed: [(news: News, at: Double)] = []
 
-    /// A scene with a pet is running; Encounters decides what happens.
-    private(set) var inScene = false
+    /// A scene with a pet is running; its director decides what happens.
+    private(set) var inScene = false { didSet { if !inScene { push = .zero; hearts = nil } } }
+    var hearts: Hearts?
+    private var push = CGVector.zero
     /// Switched off on purpose, so that pets can be touched.
     var isInsulated = false
 
@@ -128,6 +132,9 @@ final class RobotBrain: Drawable {
     /// Touching him now would hurt.
     var isLive: Bool { !isAsleep && !isInsulated && !inScene && (isMoving || (isHeld && hypot(handVelocity.dx, handVelocity.dy) > 120)) }
     var canPlay: Bool { isFree && !inScene && !isAsleep && !isFocusing && foe == nil && perch == nil && !isNeeded }
+    var isThrownAway: Bool { isThrown }
+    /// Something the user is waiting for; not even a fight comes before it.
+    var isUrgent: Bool { announcing != nil || queue.contains { $0.text != nil || !isFocusing } || isCarrying || now < shootingUntil || isFocusing }
     /// Something more important than playing.
     var isNeeded: Bool { announcing != nil || queue.contains { $0.text != nil || !isFocusing } || wish != nil || isCarrying || foe != nil || now < shootingUntil || isFocusing }
     var playground: CGRect? { area(near: position) }
@@ -178,6 +185,13 @@ final class RobotBrain: Drawable {
         isThrown = true
         squashVelocity = -5
     }
+
+    func shove(_ impulse: CGVector) {
+        push = impulse
+        lean = min(max(-impulse.dx / 1_400, -0.6), 0.6)
+    }
+
+    func jolt(_ impulse: CGFloat) { squashVelocity += impulse }
 
     /// His static electricity just hit somebody.
     func discharge() {
@@ -460,7 +474,8 @@ final class RobotBrain: Drawable {
     private func maybeReleaseFoe(dt: Double) {
         guard autoFoes, !isFocusing, !inScene, foe == nil, isFree, announcing == nil, !isAsleep, now - lastActivity < 60, now > typingUntil + 20 else { return }
         nextFoe -= dt
-        if nextFoe <= 0 { releaseFoe() }
+        guard nextFoe <= 0 else { return }
+        if onFoeTime() { nextFoe = .random(in: 240...480) } else { releaseFoe() }
     }
 
     private func watchFoe(dt: Double) {
@@ -749,6 +764,14 @@ final class RobotBrain: Drawable {
             if let foe, foe.isAlive, isFree, announcing == nil { fight(foe) }
             if goal != nil { travel(step) }
             else if foe == nil, !inScene, isFree, announcing == nil, now > shootingUntil { decide(dt: dt) }
+        }
+
+        if push != .zero {
+            position.x += push.dx * step
+            position.y += push.dy * step
+            let drag = CGFloat(exp(-dt * 5))
+            push = hypot(push.dx, push.dy) < 20 ? .zero : CGVector(dx: push.dx * drag, dy: push.dy * drag)
+            if let home = area(near: position) { position = clamp(position, to: home) }
         }
 
         // Springs

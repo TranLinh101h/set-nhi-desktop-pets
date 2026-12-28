@@ -6,7 +6,10 @@ class PetPanel: NSPanel {
     static let cellPoints: CGFloat = 120
     /// Height of the ground line inside a cell, as a fraction from the bottom.
     static let groundFraction: CGFloat = 0.20
+    private let stage = CALayer()               // the character alone, so that it can be hidden behind a window
     private let body = CALayer()
+    private let ghost = CALayer()               // the last picture, fading out when the animation changes
+    private var ghostUntil = 0.0
     private let bubble = SpeechBubble()
     private var fxLayers: [CALayer] = []
     private var shown: SpriteCell?
@@ -31,9 +34,14 @@ class PetPanel: NSPanel {
         let view = touch
         view.wantsLayer = true
         contentView = view
-        body.minificationFilter = .linear
-        body.anchorPoint = CGPoint(x: 0.5, y: Self.groundFraction)
-        view.layer?.addSublayer(body)
+        for layer in [body, ghost] {
+            layer.minificationFilter = .linear
+            layer.anchorPoint = CGPoint(x: 0.5, y: Self.groundFraction)
+            stage.addSublayer(layer)
+        }
+        ghost.zPosition = 0.1
+        ghost.opacity = 0
+        view.layer?.addSublayer(stage)
         bubble.layer.zPosition = 10
         view.layer?.addSublayer(bubble.layer)
         setScale(1)
@@ -50,8 +58,11 @@ class PetPanel: NSPanel {
         let cell = Self.cellPoints * scale
         setContentSize(NSSize(width: max(440, cell * 2.6), height: groundY + cell + 90))
         withoutAnimation {
-            body.bounds = CGRect(x: 0, y: 0, width: cell, height: cell)
-            body.position = CGPoint(x: frame.width / 2, y: groundY)
+            stage.frame = CGRect(origin: .zero, size: frame.size)
+            for layer in [body, ghost] {
+                layer.bounds = CGRect(x: 0, y: 0, width: cell, height: cell)
+                layer.position = CGPoint(x: frame.width / 2, y: groundY)
+            }
         }
     }
 
@@ -64,6 +75,7 @@ class PetPanel: NSPanel {
         withoutAnimation {
             if origin != frame.origin { setFrameOrigin(origin) }
             showSprite(brain)
+            draw(curtain: brain.curtain)
             showFX(brain.fx)
             placeBubble(feet: feet)
         }
@@ -76,11 +88,13 @@ class PetPanel: NSPanel {
         let cell = brain.cell, y = brain.squash, x = brain.turn / y.squareRoot()
         let ready = shown?.sheet == cell.sheet || SheetStore.shared.sheet(sheetPrefix + cell.sheet) != nil
         let mirrored = ready ? cell.mirrored : shown?.mirrored ?? cell.mirrored
+        let before = body.transform
         body.transform = CATransform3DScale(CATransform3DMakeRotation(brain.lean, 0, 0, 1), mirrored ? -x : x, y, 1)
         if shown == cell || !ready { return }
         if shown?.sheet != cell.sheet || body.contents == nil {
             // Not decoded yet: the last picture stays for a frame or two.
             guard let image = SheetStore.shared.sheet(sheetPrefix + cell.sheet) else { return }
+            if shown != nil, brain.turn == 1 { fade(from: before) }
             body.contents = image
         }
         let w = 1 / CGFloat(cell.frames), h = 1 / CGFloat(cell.rows)
@@ -88,20 +102,42 @@ class PetPanel: NSPanel {
         shown = cell
     }
 
+    /// Softens the change to another animation: the old picture stays on top for a moment.
+    private func fade(from transform: CATransform3D) {
+        ghost.contents = body.contents
+        ghost.contentsRect = body.contentsRect
+        ghost.transform = transform
+        let out = CABasicAnimation(keyPath: "opacity")
+        out.fromValue = 1
+        out.toValue = 0
+        out.duration = 0.09
+        ghost.add(out, forKey: "fade")
+        ghostUntil = CACurrentMediaTime() + 0.15
+    }
+
+    /// Hides what is below a height on the screen.
+    private func draw(curtain: CGFloat?) {
+        if ghostUntil > 0, CACurrentMediaTime() > ghostUntil { ghostUntil = 0; ghost.contents = nil }
+        guard let curtain else { if stage.mask != nil { stage.mask = nil }; return }
+        let mask = stage.mask ?? CALayer()
+        mask.backgroundColor = .black
+        let y = min(max(curtain - frame.minY, 0), frame.height)
+        mask.frame = CGRect(x: 0, y: y, width: frame.width, height: frame.height - y)
+        if stage.mask == nil { stage.mask = mask }
+    }
+
     private func showFX(_ fx: FX) {
         while fxLayers.count < fx.particles.count {
             let layer = CALayer()
-            layer.contents = Stills.fx
             layer.minificationFilter = .linear
             contentView?.layer?.addSublayer(layer)
             fxLayers.append(layer)
         }
-        let w = 1 / CGFloat(FXKind.allCases.count)
         for (i, layer) in fxLayers.enumerated() {
             guard i < fx.particles.count else { layer.isHidden = true; continue }
             let p = fx.particles[i]
             layer.isHidden = false
-            layer.contentsRect = CGRect(x: CGFloat(p.kind.rawValue) * w, y: 0, width: w, height: 1)
+            Stills.show(p.kind, in: layer)
             layer.bounds = CGRect(x: 0, y: 0, width: p.drawSize, height: p.drawSize)
             layer.position = CGPoint(x: p.drawX - frame.minX, y: p.position.y - frame.minY)
             layer.opacity = Float(p.opacity)

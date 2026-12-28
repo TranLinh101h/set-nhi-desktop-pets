@@ -1,19 +1,21 @@
 import AppKit
 
-/// Window of the corgi or the cat: also shows what it carries, and lightning while it is being shocked.
+/// Window of the corgi or the cat: also shows what it carries, lightning while it is being shocked, and how a fight stands.
 final class AnimalPanel: PetPanel {
     private let species: Species
     private let prop = CALayer()
     private let lightning = Lightning(arcs: 4)
+    private let ring: Ring
+    private let pips = Pips()
 
     init(species: Species) {
         self.species = species
+        ring = Ring(color: species == .cat ? NSColor(red: 1, green: 0.62, blue: 0.85, alpha: 1) : NSColor(red: 0.62, green: 0.92, blue: 1, alpha: 1))
         super.init()
-        prop.contents = Stills.fx
         prop.minificationFilter = .linear
         prop.isHidden = true
         contentView?.layer?.addSublayer(prop)
-        if let layer = contentView?.layer { lightning.add(to: layer) }
+        if let layer = contentView?.layer { lightning.add(to: layer); ring.add(to: layer); pips.add(to: layer) }
     }
 
     override var sheetPrefix: String { species.prefix }
@@ -23,15 +25,17 @@ final class AnimalPanel: PetPanel {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         show(brain.prop)
-        lightning.update(charge: brain.trick == .zapped ? 1 : 0, scale: brain.scale * 0.85, middle: CGPoint(x: frame.width / 2, y: ground + 34 * brain.scale), now: now)
+        let middle = CGPoint(x: frame.width / 2, y: ground + 34 * brain.scale)
+        lightning.update(charge: brain.trick == .zapped || brain.isMorphing ? 1 : brain.isHero ? 0.25 : 0, scale: brain.scale * 0.85, middle: middle, now: now)
+        pips.show(brain.hearts, at: CGPoint(x: frame.width / 2, y: ground - 5), scale: brain.scale)
         CATransaction.commit()
+        ring.update(count: brain.flashes, at: middle, scale: brain.scale * 1.15)
     }
 
     private func show(_ item: Prop?) {
         prop.isHidden = item == nil
         guard let item else { return }
-        let w = 1 / CGFloat(FXKind.allCases.count)
-        prop.contentsRect = CGRect(x: CGFloat(item.kind.rawValue) * w, y: 0, width: w, height: 1)
+        Stills.show(item.kind, in: prop)
         prop.bounds = CGRect(x: 0, y: 0, width: item.size, height: item.size)
         prop.position = CGPoint(x: item.position.x - frame.minX, y: item.position.y - frame.minY)
         prop.transform = CATransform3DMakeRotation(item.angle, 0, 0, 1)
@@ -65,9 +69,7 @@ final class BallPanel: NSPanel {
         touch.wantsLayer = true
         contentView = touch
         shadow.fillColor = NSColor(red: 0.12, green: 0.08, blue: 0.10, alpha: 1).cgColor
-        let w = 1 / CGFloat(FXKind.allCases.count)
-        image.contents = Stills.fx
-        image.contentsRect = CGRect(x: CGFloat(FXKind.ball.rawValue) * w, y: 0, width: w, height: 1)
+        Stills.show(.ball, in: image)
         image.minificationFilter = .linear
         touch.layer?.addSublayer(shadow)
         touch.layer?.addSublayer(image)

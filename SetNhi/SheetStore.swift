@@ -14,9 +14,14 @@ final class SheetStore {
     private var cell = 240
     private var kept: [String: CGImage] = [:]
     private var keep: Set<String> = []
-    private let queue = DispatchQueue(label: "sheets", qos: .userInitiated, attributes: .concurrent)
+    /// A few at a time: every sheet needs much more memory while it is being decoded.
+    private let queue = OperationQueue()
 
-    private init() { cache.totalCostLimit = 64 * 1024 * 1024 }
+    private init() {
+        cache.totalCostLimit = 64 * 1024 * 1024
+        queue.maxConcurrentOperationCount = 3
+        queue.qualityOfService = .userInitiated
+    }
 
     /// Called when characters change size or move to a sharper screen.
     func fit(points: CGFloat, backing: CGFloat) {
@@ -48,8 +53,8 @@ final class SheetStore {
     func prepare(_ name: String) {
         guard kept[name] == nil, cache.object(forKey: name as NSString) == nil, loading.insert(name).inserted else { return }
         let cell = cell
-        queue.async {
-            let image = Self.load(name, cell: cell)
+        queue.addOperation {
+            let image = autoreleasepool { Self.load(name, cell: cell) }
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard cell == self.cell else { return }     // the size changed meanwhile
@@ -107,6 +112,12 @@ enum Stills {
     /// In the order of Trick.menu.
     static func of(_ trick: Trick, _ species: Species) -> CGImage? { Trick.menu.firstIndex(of: trick).flatMap { still(species == .cat ? "cat_thumbs" : "thumbs", $0) } }
     static func portrait(_ species: Species) -> CGImage? { still(species == .cat ? "cat_thumbs" : "thumbs", 0) }
-    static var fx: CGImage? { if strips["fx"] == nil { strips["fx"] = SheetStore.decode("fx") }; return strips["fx"] }
-    static func forget() { strips = strips.filter { $0.key == "fx" } }
+    private static func icons(_ strip: String) -> CGImage? { if strips[strip] == nil { strips[strip] = SheetStore.decode(strip) }; return strips[strip] }
+    /// Puts an effect icon into a layer.
+    static func show(_ kind: FXKind, in layer: CALayer) {
+        let image = icons(kind.isExtra ? "fx_more" : "fx"), span = kind.span
+        if let image, layer.contents as AnyObject? !== image { layer.contents = image }
+        layer.contentsRect = CGRect(x: span.start, y: 0, width: span.width, height: 1)
+    }
+    static func forget() { strips = strips.filter { $0.key.hasPrefix("fx") } }
 }

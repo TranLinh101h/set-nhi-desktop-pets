@@ -29,6 +29,8 @@ final class Duo {
     private var time = 0.0                      // in the current phase
     /// How well they get along, 0...1. Decides whether they rather fight or cuddle.
     var bond = 0.5
+    /// Looks for occasions by itself. Off while a Director plans the day.
+    var isAutomatic = true
     private var pause = Double.random(in: 5...9)
     private var inviteAt = 0.0
     private var lastGame: Game?
@@ -82,7 +84,7 @@ final class Duo {
     }
 
     /// How much they feel like a game right now.
-    private func appeal(_ game: Game) -> Double {
+    func appeal(_ game: Game) -> Double {
         let a = dog.mind.needs, b = cat.mind.needs
         let energy = min(a.energy, b.energy)
         switch game {
@@ -97,6 +99,7 @@ final class Duo {
     }
 
     private func meet(dt: Double) {
+        guard isAutomatic else { return }
         pause -= dt
         guard pause <= 0, dog.canPlay, cat.canPlay else { return }
         if distance < 250 * speedScale {
@@ -118,7 +121,7 @@ final class Duo {
 
     /// Starts a game right away, wherever they are.
     func play(_ next: Game) {
-        guard dog.roams, cat.roams, !dog.isHeld, !cat.isHeld, !dog.isCarrying else { return }
+        guard dog.roams, cat.roams, !dog.isQuiet, !cat.isQuiet, !dog.isHeld, !cat.isHeld, !dog.isCarrying else { return }
         dog.enterScene()
         cat.enterScene()
         game = next
@@ -454,6 +457,8 @@ final class Duo {
     }
 
     // MARK: Ending
+
+    func stop() { if game != nil { finish() } }
 
     private func finish() {
         game = nil

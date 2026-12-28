@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 final class Settings: ObservableObject {
     static let sizes: [(title: String, scale: Double)] = [("Tí hon", 0.35), ("Bé", 0.5), ("Nhỏ", 0.75), ("Vừa", 1), ("To", 1.35), ("Siêu to", 1.8)]
-    private enum Key { static let scale = "scale", talk = "talk", autoForms = "autoForms", react = "react", remind = "remind", foes = "foes", breakEvery = "breakEvery", wins = "wins", shootDeletes = "shootDeletes", watchServers = "watchServers", robot = "robot", corgi = "corgi", cat = "cat", follow = "follow" }
+    private enum Key { static let scale = "scale", talk = "talk", autoForms = "autoForms", react = "react", remind = "remind", foes = "foes", breakEvery = "breakEvery", wins = "wins", shootDeletes = "shootDeletes", watchServers = "watchServers", robot = "robot", corgi = "corgi", cat = "cat", follow = "follow", beaten = "beaten", restful = "restful" }
     private let defaults = UserDefaults.standard
 
     @Published var scale: Double { didSet { defaults.set(scale, forKey: Key.scale); onChange() } }
@@ -17,6 +17,10 @@ final class Settings: ObservableObject {
     /// Minutes between breaks, 0 = off.
     @Published var breakEvery: Int { didSet { defaults.set(breakEvery, forKey: Key.breakEvery); onChange() } }
     @Published var wins: Int { didSet { defaults.set(wins, forKey: Key.wins) } }
+    /// Rogue machines beaten so far.
+    @Published var beaten: Int { didSet { defaults.set(beaten, forKey: Key.beaten) } }
+    /// Everybody lies still while something runs in full screen.
+    @Published var restful: Bool { didSet { defaults.set(restful, forKey: Key.restful); onChange() } }
     @Published var reminders: [Reminders.Item] = []
     @Published var shootDeletes: Bool { didSet { defaults.set(shootDeletes, forKey: Key.shootDeletes); onChange() } }
     @Published var watchServers: Bool { didSet { defaults.set(watchServers, forKey: Key.watchServers); onChange() } }
@@ -35,6 +39,10 @@ final class Settings: ObservableObject {
     /// Which pet the buttons are for.
     @Published var chosen = Species.corgi
     @Published var needs = Needs()
+    /// Electricity the chosen pet has stored, 0...1.
+    @Published var power = 0.0
+    @Published var trait = ""
+    @Published var hasStash = false
     @Published var hasBall = false
     var showsPet: Bool { page == .pets && (corgi || cat) }
     @Published var isVisible = true
@@ -45,6 +53,10 @@ final class Settings: ObservableObject {
     var perform: (Trick) -> Void = { _ in }
     var playTogether: (Duo.Game) -> Void = { _ in }
     var playWithRobot: (Encounters.Game) -> Void = { _ in }
+    var playParty: (Party.Game) -> Void = { _ in }
+    var transformPet: () -> Void = {}
+    var releaseRogue: (Rogue.Kind) -> Void = { _ in }
+    var runErrand: (Errand) -> Void = { _ in }
     var throwBall: () -> Void = {}
     var putBallAway: () -> Void = {}
     var onChange: () -> Void = {}
@@ -63,7 +75,7 @@ final class Settings: ObservableObject {
     var loginItem: (get: () -> Bool, set: (Bool) -> Void) = ({ false }, { _ in })
 
     init() {
-        defaults.register(defaults: [Key.scale: 1.0, Key.talk: true, Key.autoForms: true, Key.react: true, Key.remind: true, Key.foes: true, Key.shootDeletes: true, Key.watchServers: true, Key.robot: true, Key.corgi: true, Key.cat: true])
+        defaults.register(defaults: [Key.scale: 1.0, Key.talk: true, Key.autoForms: true, Key.react: true, Key.remind: true, Key.foes: true, Key.shootDeletes: true, Key.watchServers: true, Key.robot: true, Key.corgi: true, Key.cat: true, Key.restful: true])
         scale = defaults.double(forKey: Key.scale)
         talk = defaults.bool(forKey: Key.talk)
         autoForms = defaults.bool(forKey: Key.autoForms)
@@ -72,6 +84,8 @@ final class Settings: ObservableObject {
         foes = defaults.bool(forKey: Key.foes)
         breakEvery = defaults.integer(forKey: Key.breakEvery)
         wins = defaults.integer(forKey: Key.wins)
+        beaten = defaults.integer(forKey: Key.beaten)
+        restful = defaults.bool(forKey: Key.restful)
         shootDeletes = defaults.bool(forKey: Key.shootDeletes)
         watchServers = defaults.bool(forKey: Key.watchServers)
         robot = defaults.bool(forKey: Key.robot)
@@ -227,7 +241,7 @@ struct ControlPanel: View {
     }
 
     private var stageNote: String {
-        if settings.showsPet { return hoveredTrick == nil ? settings.thought : "Bấm để xem em diễn." }
+        if settings.showsPet { return hoveredTrick == nil ? settings.thought + (settings.trait.isEmpty ? "" : "\nTính nết: \(settings.trait)") : "Bấm để xem em diễn." }
         return hovered != nil ? "Bấm để biến hình." : settings.robot ? settings.thought : "Đang nghỉ, bật lên ở dưới nhé."
     }
 
@@ -267,6 +281,14 @@ struct ControlPanel: View {
                 mood("Vui", settings.needs.fun, Color(red: 0.52, green: 0.85, blue: 0.50))
                 mood("Thân thiết", settings.needs.love, Color(red: 1, green: 0.48, blue: 0.56))
             }
+            heroPart
+            section("Trò chơi chung", isOn: !settings.follow) {
+                ForEach(Party.Game.allCases.filter { $0.suits(corgi: settings.corgi, cat: settings.cat, robot: settings.robot) }, id: \.self) { game in
+                    wide(game.title) { settings.playParty(game) }
+                        .help(game == .laser ? "Đốm đỏ chạy theo chuột trong 20 giây." : game == .tug ? "Bấm vào đứa bạn muốn giúp." : game.title)
+                }
+                if settings.chosen == .corgi, settings.corgi { wide(settings.hasStash ? "Đào xương" : "Chôn xương") { settings.runErrand(settings.hasStash ? .digUp : .bury) } }
+            }
             section("Chơi với Sét Nhí", isOn: settings.robot && !settings.follow) {
                 ForEach(Encounters.Game.allCases.filter { ($0.suits(.corgi) && settings.corgi) || ($0.suits(.cat) && settings.cat) }, id: \.self) { game in
                     wide(game.title) { settings.playWithRobot(game) }
@@ -287,6 +309,42 @@ struct ControlPanel: View {
         }
         .disabled(!settings.isVisible || !(settings.corgi || settings.cat))
         .opacity(settings.isVisible && (settings.corgi || settings.cat) ? 1 : 0.45)
+    }
+
+    /// The superheroes and who they fight.
+    private var heroPart: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(settings.chosen == .cat ? "Miêu Vuốt" : "Cẩu Sấm").font(.system(size: 13, weight: .heavy, design: .rounded))
+                    Text(settings.power >= 0.999 ? "Đầy điện! Giật thêm phát nữa là biến hình" : "Tích điện \(Int(settings.power * 100))%, mỗi lần bị giật được 1/3")
+                        .font(.system(size: 11, weight: .medium, design: .rounded))
+                        .foregroundStyle(Palette.soft)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                wide("Biến hình", strong: true) { settings.transformPet() }.frame(width: 88)
+            }
+            GeometryReader { space in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Palette.line)
+                    Capsule().fill(Palette.accent).frame(width: max(6, space.size.width * settings.power))
+                }
+            }
+            .frame(height: 6)
+            .accessibilityElement()
+            .accessibilityLabel("Điện tích được")
+            .accessibilityValue("\(Int(settings.power * 100))%")
+            HStack(spacing: 6) {
+                Text("Gọi người máy").font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(Palette.soft)
+                Spacer(minLength: 0)
+                ForEach(Rogue.Kind.allCases, id: \.self) { kind in wide(kind.title) { settings.releaseRogue(kind) }.frame(width: 74) }
+            }
+        }
+        .padding(10)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 12))
+        .disabled(settings.follow && settings.chosen == .corgi)
+        .opacity(settings.follow && settings.chosen == .corgi ? 0.45 : 1)
     }
 
     private func section<Content: View>(_ title: String, isOn: Bool, @ViewBuilder _ buttons: () -> Content) -> some View {
@@ -399,6 +457,9 @@ struct ControlPanel: View {
                     .help("Kéo file, gõ phím, mở app, cắm sạc... Chỉ đếm số phím, không đọc nội dung.")
                 row("Nói chuyện", $settings.talk)
                 row("Bug ghé chơi", $settings.foes)
+                    .help("Bug và người máy tự xuất hiện, vài phút một lần.")
+                row("Im khi xem phim", $settings.restful)
+                    .help("Khi xem phim hay trình chiếu, cả bọn nằm im trong góc.")
                 row("Corgi theo chuột", $settings.follow)
                 row("Bắn chữ khi xoá", $settings.shootDeletes)
                 row("Theo dõi server", $settings.watchServers)
@@ -429,7 +490,7 @@ struct ControlPanel: View {
                     Text(newsText).font(.system(size: 11.5, weight: .semibold, design: .rounded)).lineLimit(2)
                 }
                 .padding(.top, 3)
-                Text(settings.wins == 0 ? "Chưa diệt bug nào" : "Đã diệt \(settings.wins) bug").font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundStyle(Palette.accent)
+                Text((settings.wins == 0 ? "Chưa diệt bug nào" : "Đã diệt \(settings.wins) bug") + (settings.beaten == 0 ? "" : ", hạ \(settings.beaten) người máy")).font(.system(size: 11.5, weight: .semibold, design: .rounded)).foregroundStyle(Palette.accent)
             }
             Spacer(minLength: 0)
         }

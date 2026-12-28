@@ -29,6 +29,12 @@ final class Encounters {
     var isOn = true { didSet { if !isOn, game != nil { finish() } } }
     private(set) var game: Game?
     private(set) var shocks = 0
+    /// Looks for occasions by itself. Off while a Director plans the day.
+    var isAutomatic = true
+    /// How well each pet gets along with him, 0...1.
+    var bonds: [Species: Double] = [:]
+    /// A shock for a pet that is fully charged. True when it turned into something bigger.
+    var onFull: (PetBrain) -> Bool = { _ in false }
 
     private var cast: [PetBrain] = []           // the pets in the scene
     private var step = 0
@@ -92,11 +98,11 @@ final class Encounters {
         robot.pose(.idle, facingLeft: pet.direction > 8, at: pet.position, lift: (31 + bounce) * scale)
     }
 
-    /// Static electricity: walking, flying or being carried past a pet shocks it.
+    /// Static electricity: walking, flying or being carried past a pet shocks it. Nobody's game is spoiled that way.
     private func brushPast() {
         for pet in pets where !cast.contains(where: { $0 === pet }) || game == nil {
             let id = ObjectIdentifier(pet)
-            guard now >= tingling[id] ?? 0, robot.isLive, !pet.inScene || game == nil,
+            guard now >= tingling[id] ?? 0, robot.isLive, !pet.inScene,
                   abs(pet.position.x - robot.position.x) < 52 * scale, abs(pet.position.y - robot.position.y) < 34 * scale else { continue }
             guard shock(pet) else { continue }
             say(pet, pet.mind.species == .cat
@@ -108,14 +114,40 @@ final class Encounters {
 
     @discardableResult
     private func shock(_ pet: PetBrain) -> Bool {
+        if pet.mind.isCharged, onFull(pet) {
+            shocks += 1
+            tingling[ObjectIdentifier(pet)] = now + 40
+            return true
+        }
         guard pet.zap() else { return false }
+        bond(pet, -0.015)
         shocks += 1
         tingling[ObjectIdentifier(pet)] = now + 20
         robot.discharge()
         return true
     }
 
+    func bond(_ pet: PetBrain, _ step: Double) {
+        let before = bonds[pet.mind.species] ?? 0.5
+        bonds[pet.mind.species] = min(max(before + step, 0), 1)
+    }
+
+    /// How much sense a game makes between these two today.
+    func appeal(_ game: Game) -> Double {
+        guard let pet = pets.first(where: { game.suits($0.mind.species) && $0.canPlay }) else { return 0 }
+        let friends = bonds[pet.mind.species] ?? 0.5, t = pet.mind.traits, n = pet.mind.needs
+        switch game {
+        case .pat: return 0.4 + 0.5 * t.clingy + 0.3 * friends
+        case .chase: return n.energy < 0.3 ? 0 : 0.4 + 0.6 * t.playful
+        case .ride: return n.energy < 0.35 ? 0 : 0.4 + 0.6 * friends
+        case .levitate: return 0.7
+        case .concert: return 0.8
+        case .pounce: return n.energy < 0.3 ? 0 : 0.4 + 0.5 * t.playful + 0.3 * (1 - friends)
+        }
+    }
+
     private func meet(dt: Double) {
+        guard isAutomatic else { return }
         pause -= dt
         guard pause <= 0, robot.canPlay else { return }
         let free = pets.filter(\.canPlay)
@@ -130,7 +162,7 @@ final class Encounters {
     func play(_ next: Game) {
         guard isOn, !robot.isHeld, !robot.isNeeded else { return }
         if game != nil { finish() }
-        let able = pets.filter { next.suits($0.mind.species) && $0.roams && !$0.isHeld && !$0.isCarrying && $0.trick != .zapped && $0.trick != .fall }
+        let able = pets.filter { next.suits($0.mind.species) && $0.roams && !$0.isQuiet && !$0.isHeld && !$0.isCarrying && $0.trick != .zapped && $0.trick != .fall }
         guard !able.isEmpty else { return }
         cast = next == .concert ? able : [able.min { distance($0) < distance($1) }!]
         game = next
@@ -333,8 +365,11 @@ final class Encounters {
 
     // MARK: Ending
 
+    func stop() { if game != nil { finish() } }
+
     private func finish() {
         let players = cast
+        if total > 3 { players.forEach { bond($0, 0.02) } }
         game = nil
         cast = []
         step = 0

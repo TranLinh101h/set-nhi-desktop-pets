@@ -434,7 +434,7 @@ enum PetsCheck {
             run(typing, 0.15, to: near) { left = left || typing.trick == .pawL; right = right || typing.trick == .pawR }
         }
         expect(left && right && typing.prop?.kind == .keyboard, "does not drum on the keyboard")
-        run(typing, 4, to: near)
+        run(typing, 5, to: near)              // sits down in the fourth second
         expect(typing.prop == nil && !typing.isLively, "keyboard stays after typing")
 
         let events: [Happening] = [.scrolledWildly, .busyMachine, .appOpened(.music, "Spotify"), .appOpened(.other, "Notes"), .appClosed("Notes"),

@@ -9,7 +9,11 @@ protocol Drawable {
     var turn: CGFloat { get }
     var cell: SpriteCell { get }
     var fx: FX { get }
+    /// Everything below this height is hidden, as if it stood behind a window.
+    var curtain: CGFloat? { get }
 }
+
+extension Drawable { var curtain: CGFloat? { nil } }
 
 /// One cell of a sprite sheet.
 struct SpriteCell: Equatable { var sheet: String; var frames: Int; var rows: Int; var row: Int; var frame: Int; var mirrored: Bool }
