@@ -4,6 +4,17 @@ A tiny warrior robot called **Sét Nhí** ("Little Lightning"), a chubby **corgi
 
 ![Sét Nhí and his 15 transformations](docs/transformations.gif)
 
+## Superheroes
+
+Every shock charges a pet by a third. Once it is full, the next one turns it into a superhero: **Cẩu Sấm** ("Thunder Hound") the corgi and **Miêu Vuốt** ("Clawed Cat").
+
+![The corgi and the cat as superheroes](docs/superheroes.gif)
+
+- **Sparring with Sét Nhí:** first to four hits wins. The loser sulks for a moment, then they make up. Click on a fighter to cheer for it.
+- **Rogue office machines** raid the desktop now and then: a printer that jams, a vacuum cleaner the cat likes to ride, and the boss, an alarm clock called **Deadline**. It takes the Superpet Tower to beat it: Sét Nhí on the corgi, the cat on his head.
+
+![A printer, a vacuum cleaner and an alarm clock on the loose](docs/rogues.gif)
+
 ## Fun
 
 | | |
@@ -12,6 +23,8 @@ A tiny warrior robot called **Sét Nhí** ("Little Lightning"), a chubby **corgi
 | **Static shock.** Any pet he brushes past gets zapped. | **Corgi ride.** A few laps, then he is thrown off. |
 | ![Levitation](docs/levitation.gif) | ![Concert](docs/concert.gif) |
 | **Levitation.** The mage lifts a pet into the air. | **Concert.** He drums, everybody dances. |
+
+**Games for all of them:** hide and seek behind your windows, a laser dot that follows your cursor, a conga line, pushing a cup off a window, tug of war (click the one you want to help), a cardboard box that creeps up on the corgi, and a lion dance around the lunar new year. The corgi also buries a bone and digs it up on another day.
 
 There is also petting, chasing the robot, the cat pouncing on him, and what the corgi and the cat do together: chases, boxing, ambushes, races, naps and playing ball.
 
@@ -22,6 +35,8 @@ There is also petting, chasing the robot, the cat pouncing on him, and what the 
 **Shooting deleted text.** Press Delete and he blasts the letter that just vanished. The explosion matches the text size.
 
 ![Shooting deleted text](docs/shooting-text.gif)
+
+**A life of their own.** They follow the cursor with their heads, sit and lie down properly, blink at odd moments, dream, and walk around each other. They learn which tricks you like (pet them right after one), develop a character over time, notice when you are back after a break, and keep calm while you type. During a focus session or a film in full screen they lie still in a corner.
 
 ## Useful
 
@@ -65,6 +80,7 @@ The current Windows version (0.4) has not been compiled and tested yet.
 
 - Everything runs on your computer. Nothing is sent over the network.
 - Key presses are only counted, never read. Notification contents are never read.
+- To know when you usually stop working, the app keeps the minutes of activity per hour of the week on this Mac, nothing else.
 - Only **shooting deleted text** needs a permission: System Settings > Privacy & Security > Accessibility. The app reacts to the Delete key alone and asks for the position of the caret, not for the text.
 - After a rebuild, macOS may want that permission switched off and on again, so `run.sh` rebuilds only when the code has changed.
 
@@ -83,6 +99,9 @@ These editors reveal the caret only in screen reader mode, which changes how the
 | `SetNhi/RobotBrain.swift`, `RobotForm.swift` | Behaviour and forms of the robot |
 | `SetNhi/PetBrain.swift`, `PetMind.swift`, `Lines.swift` | Behaviour, needs and speech of the corgi and the cat |
 | `SetNhi/Encounters.swift` | Robot and pets: shocks and shared games |
+| `SetNhi/Battle.swift`, `Rogue.swift` | Superheroes, sparring and the rogue machines |
+| `SetNhi/Party.swift`, `ToyPanel.swift` | Group games and their toys |
+| `SetNhi/Director.swift`, `Presence.swift` | What is played when, and when to keep quiet |
 | `SetNhi/Duo.swift`, `Ball.swift`, `Foe.swift` | Corgi and cat, the ball, the bugs |
 | `SetNhi/DeleteWatcher.swift`, `ShotPanel.swift` | Shooting deleted text |
 | `SetNhi/BadgeWatcher.swift`, `ServerWatcher.swift`, `SystemWatcher.swift`, `Reminders.swift`, `FileHelper.swift` | Work helpers |
