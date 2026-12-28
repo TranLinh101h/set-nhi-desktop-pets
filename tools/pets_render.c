@@ -1,6 +1,7 @@
 // Pet sprite renderer: raymarches a smooth-blended SDF corgi (or cat) and bakes toon-shaded sprite sheets.
 // A "cat_" prefix on the sheet name renders the same pose with the cat.
 // Build: cc -O3 -march=native -ffast-math pets_render.c -o pets_render -lm -lz
+// "hero_", "boxed" and "lion" sheets dress the same models up; the plain sheets never see those shapes.
 // Usage: pets_render <anim> <out.png> [firstDir lastDir] [onlyFrame]
 #include <math.h>
 #include <stdio.h>
@@ -45,9 +46,9 @@ typedef struct{
   V rootPos,rootRot;float pivot; V bodyPos,bodyRot;float squash;
   V headOff,headRot; float earBack[2],earOut[2]; float tongue,tongueX; int eyes; float mouth,spin;
   V foot[4]; // FL FR BL BR (left = +x)
-  float bun,tail,shadow; float puff,fat; // fat: 0 = normal, 1 = blown up like a balloon
+  float bun,tail,shadow; float puff,capeUp,capeWave,ring,slash,side,ringZ,shake; float fat; // fat: 0 = normal, 1 = blown up like a balloon
 }Pose;
-static int CAT;
+static int CAT,HERO,BOXED,LION;
 static Pose P; static M Rr,Rb,Rh; static V Hp; static V hip[4]; static M Re[2];
 static void setup(void){
   Rr=rot(P.rootRot.x,P.rootRot.y,P.rootRot.z);Rb=rot(P.bodyRot.x,P.bodyRot.y,P.bodyRot.z);Rh=rot(P.headRot.x,P.headRot.y,P.headRot.z);
@@ -110,13 +111,76 @@ static float map(V w,Hit*o){
       V hh=h;hh.z=(h.z-tz)*1.8f+tz;
       float t=cap(hh,t0,t1,.075f*tr,.085f*tr)*.6f;if(t<best){best=t;id=4;l=v(h.x-mixf(0,P.tongueX,cl((-.225f-h.y)/P.tongue,0,1)),h.y,h.z);}if(t<all)all=t;}
   }
+  if(HERO){
+    // cape: from the nape along the back
+    float L=1.12f,u=cl((.20f-q.z)/L,0,1),yc=(CAT?.42f:.47f)+.10f*sinf(PI*u*.9f)+P.capeUp*u*u+.055f*u*sinf(2*PI*(P.capeWave-u*1.1f)+q.x*2.f);
+    float w=.20f+.30f*u,dx=fmaxf(fabsf(q.x)-w,0),dz=fmaxf(fmaxf(q.z-.22f,(.20f-L)-q.z),0),dy=fmaxf(fabsf(q.y-yc-.22f*q.x*q.x)-.014f,0);
+    float cape=(len(v(dx,dy,dz))-.014f)*.62f;if(cape<best){best=cape;id=7;l=v(q.x,u,q.y-yc);}if(cape<all)all=cape;
+    // collar between body and head
+    V a0=add(P.bodyPos,mv(Rb,v(0,.10f,.30f))),ax=norm(sub(Hp,a0)),cp=add(mix(a0,Hp,.42f),v(0,0,0)),pc=sub(p,cp);float al=dot(pc,ax);V rp=sub(pc,mul(ax,al));
+    float col=len(v(len(rp)-(CAT?.285f:.335f),al,0))-.070f;if(col<best){best=col;id=7;l=v(9,0,0);}if(col<all)all=col;
+    // half helmet with holes for the ears, and a crest
+    if(rough<.45f){V hs=CAT?v(.535f,.435f,.415f):v(.525f,.425f,.425f);float sh=ell(h,hs),rim=(CAT?.175f:.185f)-.16f*cl(-h.z*2.2f,0,1)-h.y+.10f*cl(fabsf(h.x)-.10f,0,1);sh=fmaxf(sh,rim);
+      if(sh<best){best=sh;id=9;l=v(h.x,rim,h.z);}if(sh<all)all=sh;
+      float cr;if(CAT){V hh=v(fabsf(h.x),h.y,h.z);cr=cap(h,v(0,.58f,.16f),v(0,.25f,.375f),.026f,.022f);cr=fminf(cr,cap(hh,v(0,.55f,.18f),v(.115f,.67f,.12f),.030f,.020f));cr=fminf(cr,cap(hh,v(0,.44f,.265f),v(.105f,.475f,.225f),.024f,.016f));cr=fminf(cr,cap(hh,v(0,.345f,.33f),v(.090f,.375f,.30f),.022f,.014f));}
+      else{V b0=v(.055f,.60f,.17f),b1=v(-.050f,.44f,.25f),b2=v(.050f,.42f,.27f),b3=v(-.035f,.25f,.37f);cr=fminf(cap(h,b0,b1,.012f,.040f),fminf(cap(h,b1,b2,.034f,.034f),cap(h,b2,b3,.040f,.018f)));}
+      if(cr<best){best=cr;id=8;l=h;}if(cr<all)all=cr;}
+    // chest badge
+    {V b=sub(q,CAT?v(0,-.345f,.36f):v(0,-.385f,.39f));V n=v(0,-.857f,.515f),t2=v(0,.515f,.857f);float d1=dot(b,n);V r2=sub(b,mul(n,d1));float bd=fmaxf(len(r2)-.150f,fabsf(d1)-.050f)-.014f;if(bd<best){best=bd;id=10;l=v(b.x,dot(b,t2),d1);}if(bd<all)all=bd;}
+    // cuffs
+    for(int i=0;i<4;i++){V d0=norm(sub(hip[i],P.foot[i])),pc2=sub(p,add(P.foot[i],mul(d0,.135f)));float a1=dot(pc2,d0);float R=(i<2?.135f:.15f)*(CAT?.84f:1)+.035f;float cu=len(v(len(sub(pc2,mul(d0,a1)))-R,a1,0))-.034f;if(cu<best){best=cu;id=8;l=h;}if(cu<all)all=cu;}
+    if(P.ring>.01f){V g=sub(p,v(0,.06f,P.ringZ));float rg=len(v(len(v(g.x,0,g.z))-.30f-.55f*P.ring,g.y*1.0f,0))-.045f*(1.2f-P.ring);if(rg<best){best=rg;id=11;l=h;}if(rg<all)all=rg;}
+    if(P.slash>.01f)for(int k=0;k<3;k++){V c=v(0,.80f-.0f*k,.50f+.0f*k),g=sub(p,add(c,v(-.15f+.15f*k,0,.0f)));g.x-=P.side*(g.y-.1f)*.55f;float an=atan2f(g.y,g.z),R=.62f,t=cl((an+1.0f)/2.0f,0,1),th=.040f*sinf(PI*t)*P.slash+.002f;float sl=(an>-1.0f&&an<1.0f)?len(v(g.x,len(v(0,g.y,g.z))-R,0))-th:9.f;sl=fminf(sl,.5f);if(sl<best){best=sl;id=11;l=h;}if(sl<all)all=sl;}
+  }
+  if(BOXED){ // a cardboard box, open at the top, with four flaps
+    V b=sub(p,v(P.shake,.30f,.0f));float X=.56f,Y=.285f,Z=.50f,T=.022f;
+    V a=v(fabsf(b.x)-X,fabsf(b.y)-Y,fabsf(b.z)-Z);float outer=len(v(fmaxf(a.x,0),fmaxf(a.y,0),fmaxf(a.z,0)))+fminf(fmaxf(a.x,fmaxf(a.y,a.z)),0);
+    V a2=v(fabsf(b.x)-X+T*2,fabsf(b.y-.08f)-Y-.04f,fabsf(b.z)-Z+T*2);float inner=len(v(fmaxf(a2.x,0),fmaxf(a2.y,0),fmaxf(a2.z,0)))+fminf(fmaxf(a2.x,fmaxf(a2.y,a2.z)),0);
+    float bx=fmaxf(outer,-inner)-.006f;if(bx<best){best=bx;id=12;l=b;}if(bx<all)all=bx;
+    for(int i=0;i<4;i++){float s=i&1?-1:1;V f=i<2?v(s*b.x-X,b.y-Y,b.z):v(s*b.z-Z,b.y-Y,b.x);float an=i<2?-.62f:-.95f,c=cosf(an),sn=sinf(an);V g=v(f.x*c-f.y*sn,f.x*sn+f.y*c,f.z);g.x-=.13f;
+      V e=v(fabsf(g.x)-.13f,fabsf(g.y)-.010f,fabsf(g.z)-(i<2?Z-.03f:X-.03f));float fl=len(v(fmaxf(e.x,0),fmaxf(e.y,0),fmaxf(e.z,0)))+fminf(fmaxf(e.x,fmaxf(e.y,e.z)),0)-.008f;if(fl<best){best=fl;id=13;l=g;}if(fl<all)all=fl;}
+  }
+  if(LION){ // lion dance: a cloth over the back, a big smiling head with the corgi's face in its mouth
+    V c=q;float sk=ell(v(c.x,c.y-.04f,c.z+.02f),v(.67f,.56f,.78f));float cut=-.20f-.035f*sinf(atan2f(c.z,c.x)*9.f)-c.y;sk=fmaxf(sk,cut);if(sk<best){best=sk;id=14;l=v(c.x,c.y-(-.20f),c.z);}if(sk<all)all=sk;
+    for(int i=0;i<14;i++){float an=2*PI*i/14.f;V k=v(.655f*sinf(an),-.215f,-.02f+.76f*cosf(an));float fr=len(sub(c,k))-.078f;if(fr<best){best=fr;id=15;l=c;}all=smin(all,fr,.03f);}
+    {V t=sub(q,v(P.tail*2.2f,.44f,-.80f));float tb=len(t)-.135f-.018f*sinf(t.x*42.f)*sinf(t.y*42.f)*sinf(t.z*42.f);if(tb<best){best=tb;id=15;l=c;}if(tb<all)all=tb;float st=cap(q,v(0,.30f,-.60f),v(P.tail*2.2f,.44f,-.80f),.06f,.05f);if(st<best){best=st;id=8;l=c;}if(st<all)all=st;}
+    V g=v(h.x,h.y-.10f,h.z+.02f);float ax=fabsf(g.x);
+    if(rough<.9f){
+      float hd2=ell(g,v(.70f,.56f,.56f));float mouth=ell(v(h.x,h.y+.13f,h.z-.46f),v(.50f,.40f,.52f));float hood=fmaxf(hd2,-mouth);hood=fmaxf(hood,-.42f-h.y);if(hood<best){best=hood;id=16;l=v(h.x,h.y,h.z);}if(hood<all)all=hood;
+      for(int i=0;i<11;i++){float an=-.35f*PI+(1.70f*PI)*i/10.f;V k=v(.50f*cosf(an),-.10f+.40f*sinf(an),.31f+.10f*fabsf(cosf(an)));float fr=len(sub(h,k))-.080f;if(fr<best){best=fr;id=15;l=h;}all=smin(all,fr,.02f);}
+      V e=v(ax-.27f,g.y-.33f,g.z-.40f);float ey=len(e)-.135f;if(ey<best){best=ey;id=17;l=v(e.x*(h.x>0?1:-1),e.y,e.z);}if(ey<all)all=ey;
+      float br=cap(v(ax,g.y,g.z),v(.13f,.475f,.42f),v(.43f,.52f,.30f),.055f,.045f);if(br<best){best=br;id=15;l=h;}all=smin(all,br,.015f);
+      float nz2=ell(sub(g,v(0,.26f,.55f)),v(.105f,.075f,.075f));if(nz2<best){best=nz2;id=8;l=h;}if(nz2<all)all=nz2;
+      float hn=cap(g,v(0,.50f,.20f),v(0,.80f,.10f),.085f,.035f);if(hn<best){best=hn;id=8;l=h;}if(hn<all)all=hn;
+      V er=v(ax-.60f,g.y-.30f,g.z+.06f);float ea=ell(er,v(.14f,.17f,.07f));if(ea<best){best=ea;id=18;l=er;}if(ea<all)all=ea;
+      for(int i=0;i<3;i++){float pp=len(sub(v(ax,g.y,g.z),v(.12f+.22f*i,.60f-.12f*i,-.16f)))-.095f;if(pp<best){best=pp;id=i&1?15:19;l=h;}if(pp<all)all=pp;}
+    }
+  }
   if(o){o->d=all;o->id=id;o->l=l;}
   return all;
 }
 static V ORANGE={.945f,.60f,.255f},DEEP={.80f,.43f,.16f}; // main and darker coat, replaced for the cat
 static const V CREAM={1.f,.965f,.90f},PINK={1.f,.66f,.66f},DARK={.21f,.12f,.09f};
+static V SUIT={.16f,.27f,.66f},GOLD={1.f,.80f,.26f},CAPE={.93f,.27f,.25f},GLOW={.62f,.95f,1.f};
 static V paint(Hit h){
   V l=h.l;V c=ORANGE;
+  if(h.id==7){c=CAPE;if(l.x<5){float e=ss(.905f,.925f,l.y)*ss(.975f,.955f,l.y);c=mix(c,GOLD,e);if(l.z<0)c=mul(c,.80f);}return c;}
+  if(h.id==8)return GOLD;
+  if(h.id==9){c=SUIT;if(l.y>-.045f)c=GOLD;return c;}
+  if(h.id==11)return GLOW;
+  if(h.id==12){c=v(.80f,.60f,.38f);if(l.z<.47f&&l.z>-.47f&&fabsf(l.x)<.53f)c=v(.60f,.43f,.26f);else if(fabsf(l.x)<.055f&&fabsf(l.y)>.06f)c=v(.92f,.80f,.58f);
+    if(l.z>.48f){float hx=(l.x-.27f)/.13f,hy=(l.y+.05f)/.12f;float ea=len(v(hx*.95f,hy+.35f,0))-.52f;for(int i=0;i<4;i++)ea=fminf(ea,len(v(hx-(-.57f+.38f*i),hy-(i==0||i==3?.12f:.42f),0))-.21f);c=mix(c,v(.42f,.27f,.16f),ss(.05f,-.05f,ea));}return c;}
+  if(h.id==13)return v(.88f,.69f,.46f);
+  if(h.id==14){c=v(.90f,.16f,.18f);float row=l.y*7.f,off=fmodf(floorf(row)+40.f,2.f)*.5f,an=atan2f(l.x,l.z)*7.f/PI*2.f+off,u=an-floorf(an)-.5f,w=row-floorf(row);float arc=fabsf(len(v(u*1.1f,w-1.0f,0))-.62f);c=mix(c,GOLD,.85f*ss(.13f,.07f,arc)*(l.y>.06f));if(l.y<.055f)c=GOLD;return c;}
+  if(h.id==15)return v(1.f,.97f,.90f);
+  if(h.id==16){c=v(.91f,.17f,.19f);float ax=fabsf(l.x);if(len(v(ax-.52f,l.y+.02f,l.z-.18f))<.10f)c=GOLD;float an=fabsf(len(v(ax-.52f,l.y+.02f,l.z-.18f))-.145f);c=mix(c,v(1.f,.62f,.30f),ss(.022f,.012f,an));if(ax<.05f&&l.y>.30f)c=GOLD;return c;}
+  if(h.id==17){c=v(1,1,1);float rr=len(v(l.x,l.y+.01f,0));if(l.z>0){c=mix(c,v(.10f,.45f,.75f),ss(.082f,.074f,rr));c=mix(c,v(.08f,.06f,.10f),ss(.056f,.048f,rr));if(len(v(l.x+.028f,l.y-.030f,0))<.020f)c=v(1,1,1);}return c;}
+  if(h.id==18)return l.z>0&&len(v(l.x/.09f,l.y/.115f,0))<1?v(1.f,.62f,.60f):v(.91f,.17f,.19f);
+  if(h.id==19)return v(.20f,.62f,.86f);
+  if(h.id==10){float rr=len(v(l.x,l.y,0)),e;if(rr>.128f||l.z<.0f)return GOLD;c=mul(SUIT,.62f);
+    if(CAT){float bx=l.x+.012f;e=ell(v(bx-.02f,l.y,0),v(.068f,.040f,1));float tl=fmaxf(fabsf(l.y)-.62f*(-(bx+.040f)),-(bx+.088f));tl=fmaxf(tl,bx+.040f);e=fminf(e,tl);if(len(v(bx-.052f,l.y-.010f,0))<.010f)e=1;}
+    else{float ax=fabsf(l.x),ay=fabsf(l.y);e=fminf(fmaxf(ax-.060f,ay-.021f),len(v(ax-.066f,ay-.024f,0))-.031f);}
+    return mix(c,v(1.f,.98f,.92f),ss(.005f,-.005f,e));}
   if(h.id==6){float s=ss(-.2f,.2f,sinf(l.x*11.f));c=mix(ORANGE,DEEP,.75f*s);if(l.x>2.72f)c=CREAM;}
   else if(h.id==0&&CAT){
     float w=ss(-.13f,-.17f,l.y);w=fmaxf(w,ss(.02f,-.02f,len(v(l.x*1.1f,(l.y+.02f)*.8f,0))-.24f)*ss(.36f,.42f,l.z));
@@ -130,7 +194,7 @@ static V paint(Hit h){
     c=mix(c,CREAM,w);
     float back=ss(.24f,.38f,l.y)*ss(.5f,.1f,fabsf(l.z+.05f));c=mix(c,DEEP,back*.35f);
     if(l.z<-.7f){float t=len(v(l.x-P.bun,l.y+.02f,0))-.0f; if(t<.036f)c=mix(c,v(.86f,.55f,.50f),.9f);}
-  }else if(h.id==3)c=mix(ORANGE,CREAM,ss(.17f,.13f,l.x));
+  }else if(h.id==3){c=mix(ORANGE,CREAM,ss(.17f,.13f,l.x));if(HERO)c=mix(c,CAPE,ss(.17f,.13f,l.x));if(LION)c=l.x<.13f?mix(ORANGE,CREAM,1):l.x<.20f?GOLD:v(.90f,.16f,.18f);}
   else if(h.id==4){c=v(1,.47f,.52f);if(fabsf(l.x)<.011f)c=v(.86f,.32f,.40f);}
   else if(h.id==5&&CAT)c=v(1.f,.55f,.58f);
   else if(h.id==5){c=v(.17f,.12f,.12f);if(len(v(l.x+.022f,l.y+.022f,0))<.018f&&l.z>.55f)c=v(.75f,.7f,.72f);}
@@ -154,8 +218,14 @@ static V paint(Hit h){
       // blush
       float bl=len(v((ax-.31f)/.075f,(l.y+.075f)/.05f,0));c=mix(c,v(1.f,.55f,.50f),.65f*ss(1.1f,.7f,bl));
       // brows
-      float br=len(v((ax-.165f)/.045f,(l.y-.215f)/.026f,0));if(P.eyes!=1&&!CAT)c=mix(c,CREAM,ss(1.1f,.9f,br));
+      float br=len(v((ax-.165f)/.045f,(l.y-.215f)/.026f,0));if(P.eyes!=1&&!CAT&&!HERO)c=mix(c,CREAM,ss(1.1f,.9f,br));
+      if(HERO){float up=.165f+.10f*ax,lo=-.045f+.10f*ax*ax-.05f*ss(.10f,.0f,ax);float m=ss(-.008f,.008f,l.y-lo)*ss(.008f,-.008f,l.y-up)*ss(.43f,.41f,ax);c=mix(c,SUIT,m);
+        float exx=ax-.190f,eyy=l.y-.060f;if(P.eyes==4){float a=fabsf(exx-eyy),b=fabsf(exx+eyy);c=mix(c,v(1,1,1),fmaxf(ss(.030f,.020f,a)*ss(.125f,.112f,b),ss(.030f,.020f,b)*ss(.125f,.112f,a)));}
+        else if(P.eyes!=1&&P.eyes!=2){float w=len(v(exx/.098f,eyy/.092f,0)),brow=.060f+.42f*exx;float vis=ss(1.03f,.95f,w)*ss(.008f,-.008f,eyy-brow);
+          c=mix(c,v(1,1,1),vis);float sx=l.x-(l.x>0?.190f:-.190f);float pu=ss(1.08f,.92f,len(v((exx+.012f)/.046f,(eyy+.006f)/.060f,0)))*vis;c=mix(c,DARK,pu);c=mix(c,v(1,1,1),ss(1.1f,.9f,len(v((sx+.018f)/.018f,(eyy-.012f)/.018f,0)))*vis);
+        }else{float cv=P.eyes==2?eyy-.03f+exx*exx*9.f:eyy+.015f-exx*exx*8.f;c=mix(c,v(1,1,1),ss(.022f,.014f,fabsf(cv))*ss(.088f,.078f,fabsf(exx)));}}
       float ex=ax-.195f,ey=l.y-.055f;float e=0,hi=0;
+      if(HERO){}else
       if(CAT&&(P.eyes==0||P.eyes==3||P.eyes==6)){ // big round eyes that never look the same way
         int big=P.eyes==3,left=l.x>0;float sx=l.x-(left?.185f:-.185f),sy=l.y-.065f,k=big?1.14f:1.f,q=len(v(sx/(.112f*k),sy/(.118f*k),0));
         c=mix(c,DARK,ss(1.14f,1.06f,q));c=mix(c,v(.96f,.97f,.70f),ss(1.f,.93f,q));
@@ -178,7 +248,7 @@ static V paint(Hit h){
         float sx=l.x-(l.x>0?.195f:-.195f),rr=len(v(sx,ey,0));c=mix(c,v(1,1,1),ss(.108f,.098f,rr));
         e=ss(-.15f,.25f,sinf(atan2f(ey,sx)+rr*125.f+P.spin))*ss(.100f,.090f,rr);e=fmaxf(e,ss(.012f,.006f,fabsf(rr-.104f)));
       }else{float cv=P.eyes==2?ey-.03f+ex*ex*9.f:ey+.015f-ex*ex*8.f;e=ss(.020f,.012f,fabsf(cv))*ss(.085f,.075f,fabsf(ex));}
-      c=mix(c,DARK,e);if(P.eyes==0||P.eyes==3||P.eyes==6)c=mix(c,v(1,1,1),hi);
+      c=mix(c,DARK,e);if(!HERO&&(P.eyes==0||P.eyes==3||P.eyes==6))c=mix(c,v(1,1,1),hi);
       // mouth
       if(l.z>.3f){float my=l.y+.175f-ax*(.085f-ax)*-8.f*1.f;float m=ss(.013f,.007f,fabsf(my))*ss(.115f,.105f,ax);
         float ph=ss(.010f,.005f,ax)*(l.y<-.08f&&l.y>-.175f);c=mix(c,DARK,fmaxf(m,ph));
@@ -187,6 +257,7 @@ static V paint(Hit h){
           float tg=len(v(l.x/.05f,(l.y-my2+.035f*P.mouth)/(.03f*P.mouth+.004f),0));c=mix(c,v(1,.47f,.52f),ss(1.1f,.9f,tg)*ss(1.0f,.9f,md));}}
     }
   }
+  if(HERO&&h.id==0){float z=l.z;float in=ss(-.24f,-.22f,z);c=mix(c,SUIT,in);c=mix(c,GOLD,ss(-.285f,-.275f,z)*ss(-.215f,-.225f,z));}
   return c;
 }
 static float S(float t){return sinf(2*PI*t);} static float C(float t){return cosf(2*PI*t);}
@@ -195,15 +266,58 @@ static Pose base(void){Pose p;memset(&p,0,sizeof p);p.bodyPos=v(0,.56f,0);p.squa
   p.foot[0]=v(.23f,.11f,.38f);p.foot[1]=v(-.23f,.11f,.38f);p.foot[2]=v(.26f,.11f,-.40f);p.foot[3]=v(-.26f,.11f,-.40f);return p;}
 static Pose sitP(void){Pose p=base();p.bodyPos=v(0,.50f,-.08f);p.bodyRot.x=-.62f;p.headOff=v(0,.0f,.13f);
   p.foot[0]=v(.17f,.11f,.36f);p.foot[1]=v(-.17f,.11f,.36f);p.foot[2]=v(.42f,.10f,.10f);p.foot[3]=v(-.42f,.10f,.10f);return p;}
-typedef struct{const char*name;int frames,dir0,dir1;}Sheet; // keep in sync with PetSprites.swift and windows/src/Sprites.cs
+typedef struct{const char*name;int frames,dir0,dir1,who;}Sheet; // who: 0 both, 1 corgi, 2 cat. Keep in sync with PetSprites.swift; the first 30 also with windows/src/Sprites.cs
 static const Sheet SHEETS[]={{"idle",12,0,8},{"walk",12,0,8},{"run",12,0,8},{"sit",12,0,8},{"sleep",8,0,8},{"pawL",8,0,8},{"pawR",8,0,8},
   {"twerk",16,7,7},{"roll",16,4,4},{"tumble",16,3,3},{"shock",12,1,1},{"dance",16,0,0},{"scoot",12,3,3},{"sneeze",16,2,2},
   {"balloon",24,1,1},{"howl",16,1,1},{"dizzy",16,0,0},{"dead",20,3,3},{"eat",12,2,2},{"love",12,1,1},{"held",12,0,0},{"angry",12,2,2},{"box",12,2,2},
-  {"crawl",12,0,8},{"stretch",16,3,3},{"yawn",12,1,1},{"groom",12,1,1},{"lounge",12,2,2},{"dig",12,2,2},{"beg",12,0,0}};
+  {"crawl",12,0,8},{"stretch",16,3,3},{"yawn",12,1,1},{"groom",12,1,1},{"lounge",12,2,2},{"dig",12,2,2},{"beg",12,0,0},
+  // rows of "look" are where the head points, columns are up, level, down; the body always sits at 1
+  {"look",3,0,8},{"sit_down",6,0,8},{"lie_down",6,0,8},
+  {"hero_idle",8,1,1},{"hero_fly",8,0,8},{"hero_strike",12,2,2},{"hero_special",16,2,2},{"hero_hurt",8,2,2},{"hero_win",12,0,0},{"hero_comic",8,1,1},
+  {"boxed",12,1,1,2},{"lion",16,1,1,1}};
 static const Sheet*sheet(const char*a){for(size_t i=0;i<sizeof SHEETS/sizeof*SHEETS;i++)if(!strcmp(a,SHEETS[i].name))return SHEETS+i;fprintf(stderr,"unknown anim %s\n",a);exit(1);}
 static int nframes(const char*a){return sheet(a)->frames;}
+static Pose mixP(Pose a,Pose b,float t){Pose r=t<.5f?a:b;int e=r.eyes;float*x=(float*)&a,*y=(float*)&b,*z=(float*)&r;for(size_t i=0;i<sizeof(Pose)/sizeof(float);i++)z[i]=mixf(x[i],y[i],t);r.eyes=e;return r;}
+static Pose pose(const char*a,int f);
+static Pose heroPose(const char*a,int f,float t){Pose p=base();float s=S(t),k;p.capeWave=t;p.ringZ=-.55f;
+  if(!strcmp(a,"idle")){p.bodyRot.x=-1.14f;p.bodyPos=v(0,.76f+.010f*s,-.02f);p.headOff=v(0,-.02f+.008f*s,.32f);p.headRot.y=.10f;p.headRot.x=-.10f;p.squash=1+.015f*s;
+    p.foot[0]=v(.52f,.70f,.20f);p.foot[1]=v(-.52f,.70f,.20f);p.foot[2]=v(.29f,.11f,.08f);p.foot[3]=v(-.29f,.11f,.02f);p.capeUp=.30f;p.tail=.04f*s;}
+  else if(!strcmp(a,"fly")){p.rootPos=v(0,.36f+.03f*s,0);p.bodyRot.x=-.16f;p.shadow=.55f;p.headOff=v(0,.0f,.04f);p.headRot.x=.06f;
+    p.foot[0]=v(.20f,.66f,1.02f);p.foot[1]=v(-.27f,.36f,.30f);p.foot[2]=v(.20f,.34f,-.92f-.03f*s);p.foot[3]=v(-.20f,.28f,-.86f+.03f*s);p.capeUp=(CAT?.52f:.42f)+.06f*s;if(CAT)p.tail=-.10f;for(int i=0;i<2;i++)p.earBack[i]=.75f+.10f*s;}
+  else if(!strcmp(a,"strike")&&CAT){k=ss(2,5,(float)f)*ss(12,8,(float)f);p.bodyRot.x=-.95f;p.bodyPos=v(0,.74f,.02f+.12f*k);p.bodyRot.y=-.35f*k;p.headOff=v(0,-.02f,.24f);p.mouth=.5f*k;
+    p.foot[0]=v(.34f,.95f,.10f);p.foot[1]=v(-.12f,1.02f-.25f*k,.40f+.45f*k);p.foot[2]=v(.27f,.11f,-.20f);p.foot[3]=v(-.25f,.11f,.32f);p.capeUp=.30f+.5f*k;p.slash=k;p.rootRot.x=.06f*k;}
+  else if(!strcmp(a,"strike")){float w=ss(0,3,(float)f)*ss(5,3,(float)f);k=ss(3,5,(float)f)*ss(12,9,(float)f); // the flying headbutt
+    p.bodyPos=v(0,.56f-.08f*w+.03f*k,-.16f*w+.10f*k);p.rootPos=v(0,.26f*k,0);p.shadow=1-.35f*k;p.bodyRot.x=.10f*w+.12f*k;p.squash=1-.08f*w-.04f*k;p.headOff=v(0,-.08f*w-.10f*k,.04f+.13f*k);p.headRot.x=.12f*w+.55f*k;
+    p.foot[0]=v(.23f,.11f+.22f*k,.38f+.10f*w-.32f*k);p.foot[1]=v(-.23f,.11f+.18f*k,.38f+.10f*w-.26f*k);p.foot[2]=v(.24f,.11f+.10f*k,-.40f-.42f*k);p.foot[3]=v(-.24f,.11f+.05f*k,-.40f-.36f*k);p.capeUp=-.05f*w+.45f*k;for(int i=0;i<2;i++)p.earBack[i]=.05f+.75f*k;}
+  else if(!strcmp(a,"special")&&CAT){int c=f/5;if(c>2)c=2;float u=(f-c*5)/5.f,z=f>=15?0:sinf(PI*cl(u*1.15f,0,1));float sg=c==1?1:-1; // three slashes, left and right
+    p.rootPos=v(0,.10f*z,0);p.bodyRot.x=-.95f+.12f*z;p.bodyRot.y=sg*.40f*z;p.bodyPos=v(0,.74f,.02f+.14f*z);p.headOff=v(0,-.02f,.24f);p.mouth=.6f*z;p.slash=z;p.side=sg*.8f;
+    p.foot[0]=v(.32f,.95f,.10f);p.foot[1]=v(-.32f,.95f,.10f);{int i=sg>0?0:1;p.foot[i]=v((i?-1:1)*.12f,1.02f-.25f*z,.35f+.50f*z);}p.foot[2]=v(.27f,.11f,-.10f+.20f*z*sg);p.foot[3]=v(-.27f,.11f,-.10f-.20f*z*sg);p.capeUp=.30f+.5f*z;}
+  else if(!strcmp(a,"special")){float w=ss(0,2,(float)f)*ss(4,2,(float)f),up=ss(2,6,(float)f)*ss(9,7.5f,(float)f),sl=f>=9?ss(16,11,(float)f):0; // up, turn, and down with the bottom first
+    p.rootPos=v(0,.40f*up,0);p.shadow=1-.5f*up;p.rootRot.y=PI*.80f*ss(3,7,(float)f)*ss(16,14.5f,(float)f);p.bodyRot.x=-.10f*w-.62f*up-.55f*sl;p.bodyPos=v(0,.56f-.10f*w-.10f*sl,-.02f);p.squash=1-.10f*w-(f==9?.18f:f==10?.10f:0)+.05f*up;
+    p.headOff=v(0,.0f,.10f*(up+sl));p.eyes=f>=9&&f<14?2:0;p.mouth=.55f*up;for(int i=0;i<4;i++){p.foot[i].y+=.16f*up;p.foot[i].x*=1+.55f*up;}
+    p.foot[2]=mix(p.foot[2],v(.44f,.12f,.10f),sl);p.foot[3]=mix(p.foot[3],v(-.44f,.12f,.10f),sl);p.capeUp=.15f+.75f*up+.25f*sl;p.ringZ=-.10f;p.ring=f>=9&&f<15?(f-8)/5.5f:0;for(int i=0;i<2;i++)p.earBack[i]=.05f-.55f*up+.20f*sl;}
+  else if(!strcmp(a,"hurt")){k=f<5?ss(0,1.5f,(float)f+.5f):ss(8,5,(float)f);float air=sinf(PI*cl(f/5.f,0,1));p.rootPos=v(0,.24f*air,-.05f*k);p.rootRot.x=-.42f*k;p.pivot=.45f;p.shadow=1-.2f*air;p.eyes=4;p.mouth=.8f*k;p.headRot.x=-.30f*k;p.headRot.z=.18f*S(f/4.f)*k;
+    p.foot[0]=v(.36f,.30f+.25f*k,.52f);p.foot[1]=v(-.36f,.30f+.18f*k,.56f);p.foot[2]=v(.30f,.12f+.14f*k,-.20f);p.foot[3]=v(-.30f,.12f+.08f*k,-.24f);p.capeUp=.35f*k;for(int i=0;i<2;i++){p.earOut[i]=.22f+.30f*k;p.earBack[i]=-.10f*k;}}
+  else if(!strcmp(a,"win")){float j=fabsf(S(t)),left=t<.5f?1:0;p.rootPos.y=.16f*j;p.shadow=1-.15f*j;p.bodyRot.x=-1.14f;p.bodyRot.z=(left?-.07f:.07f)*j;p.bodyPos=v(0,.76f,-.02f);p.squash=1-.05f*(j<.2f)+.03f*j;p.headOff=v(0,-.02f,.32f);p.headRot.z=(left?.10f:-.10f)*j;p.eyes=2;p.mouth=.35f+.35f*j;
+    V fist=v(.70f,1.44f+.16f*j,.26f),hipHand=v(.52f,.70f,.20f);p.foot[left?0:1]=v(left?fist.x:-fist.x,fist.y,fist.z);p.foot[left?1:0]=v(left?-hipHand.x:hipHand.x,hipHand.y,hipHand.z);p.foot[2]=v(.30f,.11f+.08f*j,.10f);p.foot[3]=v(-.30f,.11f+.08f*j,.0f);p.capeUp=.30f+.30f*j;p.tail=.06f*S(t*2);}
+  else if(!strcmp(a,"comic")&&CAT){float cw=p.capeWave;p=pose("sleep",f);p.capeWave=cw;p.capeUp=-.02f;p.tongue=.05f;} // sleeping fist: fast asleep in the middle of a fight
+  else if(!strcmp(a,"comic")){p.bodyRot.x=-1.02f;p.bodyPos=v(0,.76f+.012f*s,.06f);p.fat=.40f+.05f*s;p.headOff=v(0,.02f,.26f);p.headRot.x=-.24f;p.eyes=2;p.squash=1+.02f*s; // belly shield
+    p.foot[0]=v(.74f,.92f+.05f*s,-.02f);p.foot[1]=v(-.74f,.92f-.05f*s,-.02f);p.foot[2]=v(.34f,.11f,.06f);p.foot[3]=v(-.34f,.11f,.0f);p.capeUp=.25f;}
+  return p;}
+// In a cardboard box: 0-3 comes up, 4-7 looks around, 8-11 ducks, only the ears stay out.
+static Pose boxedPose(int f){Pose p=sitP();float up=f<4?ss(-1,3,(float)f):f<8?1:ss(12,8,(float)f)*.9f+.02f,s=f>=4&&f<8?S((f-4)/4.f):0;
+  p.bodyPos=v(0,.40f+.14f*up,-.10f);p.bodyRot.x=-.55f;p.headOff=v(0,-.38f+.46f*up,.02f);p.headRot.y=-.20f+.42f*s;p.headRot.z=.08f*s;p.shake=(f==1||f==9)?.03f:(f==2||f==10)?-.03f:0;
+  p.foot[0]=v(.21f,mixf(.24f,.66f,up),.26f+.28f*up);p.foot[1]=v(-.21f,mixf(.24f,.66f,up),.26f+.28f*up);p.foot[2]=v(.25f,.12f,.0f);p.foot[3]=v(-.25f,.12f,.0f);p.eyes=f==7?1:up>.5f?3:0;p.tail=-.04f;for(int i=0;i<2;i++)p.earOut[i]=.22f+.12f*(1-up);return p;}
+static Pose lionPose(float t){Pose p=base();float s=S(t),d=S(t*2),hop=fmaxf(0,S(t*2));p.rootPos.y=.14f*hop;p.shadow=1.1f-.15f*hop;p.bodyRot.x=-.10f*s;p.bodyRot.z=.07f*s;p.squash=1+.05f*d;
+  p.headOff=v(.05f*s,.05f+.05f*d,.06f);p.headRot.z=.24f*s;p.headRot.x=-.16f*hop+.10f;p.headRot.y=-.10f+.16f*C(t);p.eyes=2;p.tongue=.12f;p.tail=.08f*S(t*2);
+  for(int i=0;i<4;i++){float w=fmaxf(0,S(t*2+(i==0||i==3?0:.5f)));p.foot[i].y+=.12f*w;p.foot[i].x*=1.12f;}return p;}
 static Pose pose(const char*a,int f){
   int n=nframes(a);float t=(float)f/n;Pose p=base();
+  if(!strncmp(a,"hero_",5))return heroPose(a+5,f,t);
+  if(!strcmp(a,"boxed"))return boxedPose(f);
+  if(!strcmp(a,"lion"))return lionPose(t);
+  if(!strcmp(a,"sit_down")||!strcmp(a,"lie_down")){int down=a[0]=='l';float u=ss(0,1,(f+.5f)/n);p=down?mixP(pose("sit",0),pose("sleep",0),u):mixP(pose("idle",0),pose("sit",0),u);
+    float dip=sinf(PI*u);p.headOff.y-=.05f*dip;p.squash-=.05f*dip;p.eyes=down?(u>.45f?1:0):0;if(!down){p.foot[2].y+=.05f*dip;p.foot[3].y+=.05f*dip;}return p;}
   if(!strcmp(a,"idle")){p.squash=1+.025f*S(t);p.bodyPos.y+=.008f*S(t);p.bun=.035f*S(t*2);p.tail=.05f*S(t*2);
     p.headOff.y=.018f*S(t+.1f);p.headRot.z=.07f*S(t);p.tongue=.09f+.03f*S(t*3);
     if(f==9)p.eyes=2; if(f==4)p.earBack[0]=.35f; if(f==5)p.earBack[0]=.15f;}
@@ -328,7 +442,7 @@ static void render(float th,unsigned char*out){
     V nw=mv(Y,n);V c=paint(h);
     float dl=dot(nw,L)*.5f+.5f;float ao=cl(map(add(p,mul(n,.12f)),0)/.12f,0,1);
     float lit=.35f*ss(.40f,.52f,dl)+.65f*ss(.10f,.85f,dl);lit*=mixf(.62f,1,ao);
-    V shade=v(c.x*.80f,c.y*.66f,c.z*.68f);V r=mix(shade,c,lit);
+    V shade=h.id==7||h.id==9||h.id==14||h.id==16?v(c.x*.62f,c.y*.60f,c.z*.72f):v(c.x*.80f,c.y*.66f,c.z*.68f);V r=mix(shade,c,h.id==11?1:lit);if((HERO||LION)&&(h.id==9||h.id==8||h.id==17))r=add(r,mul(v(1,1,1),.38f*ss(.955f,.985f,dot(nw,norm(add(L,fw))))));
     float sp=ss(.93f,.99f,dot(nw,norm(add(L,fw))));r=add(r,mul(v(1,.95f,.85f),.06f*sp));
     mask[i]=1;dep[i]=-t;ids[i]=h.id;col[i*3]=r.x;col[i*3+1]=r.y;col[i*3+2]=r.z;nz[i]=dot(nw,fw);}
   // interior creases: darken where depth jumps
@@ -353,12 +467,15 @@ static int thumbs(const char*path){int n=sizeof THUMBS/sizeof*THUMBS,W=n*CELL;un
   for(int i=0;i<n;i++){P=pose(THUMBS[i].name,THUMBS[i].frame);setup();render(THUMBS[i].dir*PI/8,cell);
     for(int y=0;y<CELL;y++)memcpy(out+(y*W+i*CELL)*4,cell+y*CELL*4,CELL*4);}
   write_png(path,out,W,CELL);return 0;}
+static void beHero(void){HERO=1;if(CAT){SUIT=v(.36f,.20f,.56f);CAPE=v(.98f,.42f,.62f);GLOW=v(1.f,.80f,.92f);}else{SUIT=v(.10f,.19f,.47f);CAPE=v(.22f,.78f,.95f);GLOW=v(.62f,.95f,1.f);}}
 static void beCat(void){CAT=1;ORANGE=v(.66f,.68f,.77f);DEEP=v(.42f,.43f,.54f);}
+static void look(int row,int f){P=pose("sit",0);float y=(-40.f+15.f*row)*PI/180-PI/8,x=f==0?-.36f:f==1?-.02f:.26f; // up, level, down
+  P.headRot=v(x,y,.05f*(row-4)/4.f);P.bodyRot.y=.12f*y;P.headOff.x=.05f*sinf(y);P.headOff.y+=f==0?.03f:f==2?-.03f:0;if(f==0)P.earBack[0]=P.earBack[1]=.22f;}
 int main(int c,char**a){if(c>2&&!strcmp(a[1],"cat_thumbs")){beCat();return thumbs(a[2]);}
   if(c>2&&!strcmp(a[1],"thumbs"))return thumbs(a[2]);
-  if(c<3){for(size_t i=0;i<sizeof SHEETS/sizeof*SHEETS;i++)puts(SHEETS[i].name);for(size_t i=0;i<sizeof SHEETS/sizeof*SHEETS;i++)printf("cat_%s\n",SHEETS[i].name);return 0;}
-  const char*an=a[1];if(!strncmp(an,"cat_",4)){beCat();an+=4;}int d0=c>3?atoi(a[3]):sheet(an)->dir0,d1=c>4?atoi(a[4]):c>3?d0:sheet(an)->dir1,only=c>5?atoi(a[5]):-1;int n=nframes(an);
+  if(c<3){for(size_t i=0;i<sizeof SHEETS/sizeof*SHEETS;i++)if(SHEETS[i].who!=2)puts(SHEETS[i].name);for(size_t i=0;i<sizeof SHEETS/sizeof*SHEETS;i++)if(SHEETS[i].who!=1)printf("cat_%s\n",SHEETS[i].name);return 0;}
+  const char*an=a[1];if(!strncmp(an,"cat_",4)){beCat();an+=4;}if(!strncmp(an,"hero_",5))beHero();BOXED=!strcmp(an,"boxed");LION=!strcmp(an,"lion");int looks=!strcmp(an,"look");int d0=c>3?atoi(a[3]):sheet(an)->dir0,d1=c>4?atoi(a[4]):c>3?d0:sheet(an)->dir1,only=c>5?atoi(a[5]):-1;int n=nframes(an);
   int f0=only>=0?only:0,f1=only>=0?only+1:n,W=(f1-f0)*CELL,H=(d1-d0+1)*CELL;unsigned char*out=calloc(W*H,4),*cell=malloc(CELL*CELL*4);
-  for(int d=d0;d<=d1;d++)for(int f=f0;f<f1;f++){P=pose(an,f);setup();render(d*PI/8,cell);
+  for(int d=d0;d<=d1;d++)for(int f=f0;f<f1;f++){if(looks)look(d,f);else P=pose(an,f);setup();render((looks?1:d)*PI/8,cell);
     for(int y=0;y<CELL;y++)memcpy(out+((d-d0)*CELL+y)*W*4+(f-f0)*CELL*4,cell+y*CELL*4,CELL*4);}
   write_png(a[2],out,W,H);printf("%s %d %d\n",an,W,H);return 0;}

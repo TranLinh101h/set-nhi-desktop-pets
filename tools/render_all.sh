@@ -11,6 +11,7 @@ TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 CC=(cc); command -v xcrun >/dev/null && CC=(xcrun --sdk macosx clang)
 for part in robot pets fx; do "${CC[@]}" -O3 -march=native -ffast-math ${part}_render.c -o "$TMP/$part" -lm -lz; done
 "$TMP/fx" "$OUT/fx.png"
+"$TMP/fx" "$OUT/fx_more.png" more
 "$TMP/pets" thumbs ../windows/thumbs.png
 "$TMP/pets" cat_thumbs ../windows/cat_thumbs.png
 cp ../windows/thumbs.png ../windows/cat_thumbs.png "$OUT/"

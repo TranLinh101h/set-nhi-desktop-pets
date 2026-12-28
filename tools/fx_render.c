@@ -1,6 +1,7 @@
 // Bakes fx.png: one row of sticker-style effect icons, drawn from 2D signed distance fields so that
 // macOS and Windows show the same art (Windows cannot draw colour emoji in GDI+/WPF).
-// Build: cc -O2 fx_render.c -o fx_render -lm -lz      Usage: fx_render <out.png>
+// Build: cc -O2 fx_render.c -o fx_render -lm -lz      Usage: fx_render <out.png> [more]
+// "more" bakes fx_more.png, icons that only the Mac app uses: fx.png is shared with Windows and never changes.
 // Order must match FXKind in SetNhi/FX.swift and windows/src/Fx.cs.
 #include <math.h>
 #include "png_out.h"
@@ -48,10 +49,28 @@ static Px shape(int k,float x,float y){ // x,y in -1..1, y up
   default:{float r=len(x,y),a=atan2f(y,x);float s=fabsf(sinf(.5f*a-r*6.0f))/3.1f,d=fmaxf(s-.075f,r-.72f);return C(d*.9f,.98f,.70f,.30f);} // swirl
   }
 }
+#define MORE 10
+static float box(float x,float y,float w,float h,float r){float ax=fabsf(x)-w+r,ay=fabsf(y)-h+r;return len(fmaxf(ax,0),fmaxf(ay,0))+fminf(fmaxf(ax,ay),0)-r;}
+static Px more(int k,float x,float y){Px p;
+  switch(k){
+  case 0:{float w=.40f+.05f*y;float d=box(x+.10f,y+.06f,w,.52f,.12f);float h=fabsf(len((x-.40f),(y+.06f)*.95f)-.23f)-.065f;d=fminf(d,fmaxf(h,.34f-x));p=C(d,.36f,.72f,.95f);                 // cup
+    over(&p,box(x+.10f,y-.40f,w-.06f,.08f,.07f),.45f,.27f,.17f);over(&p,box(x+.10f,y+.12f,.60f,.075f,.02f),1,1,1);over(&p,seg(x,y,-.36f,-.30f,-.38f,.18f)-.035f,.72f,.90f,1);return p;}
+  case 1:{float a[10]={-.62f,-.40f,-.50f,.10f,-.30f,-.05f,-.12f,.22f,-.02f,-.42f},b[8]={.10f,-.42f,.16f,.06f,.34f,-.08f,.56f,-.40f};float d=fminf(poly(x,y,a,5),poly(x,y,b,4))-.05f;d=fminf(d,len((x-.05f)*.55f,(y+.50f)*1.7f)-.24f); // broken cup
+    p=C(d,.36f,.72f,.95f);over(&p,len((x-.05f)*.55f,(y+.50f)*1.7f)-.23f,.45f,.27f,.17f);over(&p,poly(x,y,a,5)-.03f,.36f,.72f,.95f);over(&p,poly(x,y,b,4)-.03f,.44f,.78f,.97f);return p;}
+  case 2:{float d=smin(smin(len(x+.36f,y-.10f)-.30f,len(x-.36f,y-.10f)-.30f,.06f),smin(len(x,y-.30f)-.38f,len(x,y+.06f)-.36f,.06f),.06f);d=fminf(d,len(x+.40f,y+.50f)-.10f);d=fminf(d,len(x+.58f,y+.72f)-.06f);return C(d,1,1,1);}  // dream
+  case 3:{float b=len((x+.10f)/.52f,y/.34f);float d=(b-1)*.32f;float t[6]={.30f,0,.72f,.36f,.72f,-.36f};d=fminf(d,poly(x,y,t,3)-.05f);p=C(d,.55f,.78f,.93f);over(&p,len(x+.36f,y-.08f)-.055f,.15f,.15f,.25f);over(&p,fabsf(len(x+.62f,y)-.50f)-.022f,.36f,.58f,.80f);over(&p,y+.14f,.78f,.90f,.98f);return p;} // fish
+  case 4:{float a=fabsf(atan2f(y,x+.62f)),r=len(x+.62f,y),d=9;for(int i=0;i<3;i++)d=fminf(d,fabsf(r-.34f-.36f*i)-.075f);if(a>.72f)d=fmaxf(d,(a-.72f)*r);return C(d,1,.55f,.30f);}                                    // sound wave
+  case 5:{float a=atan2f(y,x);float d=len(x,y)-.50f-.05f*sinf(a*7.f)-.035f*sinf(a*4.f+1.f);p=C(d,.98f,.98f,1);over(&p,seg(x,y,-.30f,.16f,.02f,-.02f)-.025f,.70f,.74f,.84f);over(&p,seg(x,y,.02f,-.02f,.30f,.20f)-.025f,.70f,.74f,.84f);over(&p,seg(x,y,.02f,-.02f,-.06f,-.36f)-.025f,.70f,.74f,.84f);return p;} // paper ball
+  case 6:{float r=len(x,y);p=C(r-.62f,1,.10f,.14f);p.plain=1;p.a=r<.20f?1:cl((.62f-r)/.42f,0,1)*.75f;if(r<.17f){p.r=1;p.g=.80f;p.b=.80f;}return p;}                                                                       // laser dot
+  case 7:{float d=fmaxf(len(x*.72f,y+.46f)-.50f,-.42f-y);d=smin(d,len(x-.52f,y+.34f)-.12f,.05f);p=C(d,.56f,.36f,.22f);over(&p,len(x+.16f,y+.10f)-.07f,.72f,.50f,.32f);over(&p,len(x-.20f,y+.24f)-.06f,.72f,.50f,.32f);return p;} // mound
+  case 8:{p=C(box(x,y,.44f,.62f,.08f),.90f,.16f,.18f);over(&p,len(x,(y-.62f)*1.1f)-.42f,.76f,.10f,.14f);over(&p,len(x,y-.16f)-.15f,1,.82f,.30f);over(&p,box(x,y+.34f,.22f,.045f,.03f),1,.82f,.30f);return p;}           // lucky money
+  default:{float r=len(x,y),a=atan2f(y,x);float d=9;for(int i=0;i<10;i++){float q=i*.6283185f;d=fminf(d,seg(x,y,cosf(q)*.30f,sinf(q)*.30f,cosf(q)*.70f,sinf(q)*.70f)-.055f);}p=C(d,1,.55f,.25f);int s=(int)floorf((a+3.1416f+.314f)/.6283185f);if(s&1){p.r=1;p.g=.85f;p.b=.35f;}(void)r;return p;} // firework
+  }
+}
 int main(int c,char**v){
-  if(c<2)return 1;int W=CELL*KINDS;unsigned char*out=calloc(W*CELL,4);const float u=2.f/CELL,r1=2.6f*u,r2=6.0f*u;
-  for(int k=0;k<KINDS;k++)for(int y=0;y<CELL;y++)for(int x=0;x<CELL;x++){float s[4]={0};
-    for(int j=0;j<SS;j++)for(int i=0;i<SS;i++){float X=((x+(i+.5f)/SS)*u-1)*1.12f,Y=(1-(y+(j+.5f)/SS)*u)*1.12f;Px p=shape(k,X,Y);float q[4]={p.r,p.g,p.b,0};
+  if(c<2)return 1;const int extra=c>2,KINDS_=extra?MORE:KINDS;int W=CELL*KINDS_;unsigned char*out=calloc(W*CELL,4);const float u=2.f/CELL,r1=2.6f*u,r2=6.0f*u;
+  for(int k=0;k<KINDS_;k++)for(int y=0;y<CELL;y++)for(int x=0;x<CELL;x++){float s[4]={0};
+    for(int j=0;j<SS;j++)for(int i=0;i<SS;i++){float X=((x+(i+.5f)/SS)*u-1)*1.12f,Y=(1-(y+(j+.5f)/SS)*u)*1.12f;Px p=extra?more(k,X,Y):shape(k,X,Y);float q[4]={p.r,p.g,p.b,0};
       if(p.d<0){q[3]=p.a;float sh=cl((-Y-.10f)*.22f,0,.16f);for(int m=0;m<3;m++)q[m]*=1-sh;}
       else if(!p.plain&&p.d<r1){q[0]=.36f;q[1]=.19f;q[2]=.12f;q[3]=1;}
       else if(!p.plain&&p.d<r2){q[0]=q[1]=q[2]=q[3]=1;}

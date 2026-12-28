@@ -222,12 +222,54 @@ static void bug(int k,int a,float t){
   if(k==2)for(int i=-1;i<=1;i+=2)ellr(B,v(i*.44f,.32f+.05f*d,-.20f),rot(.2f,0,-i*(.75f+.35f*d)),v(.10f,.26f,.025f),ICE);
   for(int i=0;i<4;i++){float w=2*PI*(i/4.f+t*.5f*(i%2?1:-1));float h=.022f+.012f*(i%2);box(G,v(.66f*cosf(w),.50f+.20f*sinf(w*2+i),.40f*sinf(w)),I0,v(h,h,h),.004f,i%2?CYAN:PINK);}
 }
+
+// The rogue office machines (enemy robots). k: 0 printer, 1 vacuum, 2 alarm clock (boss). a: MOVE, ACT, HELD = hit
+enum{ROGUE=100};
+static void badEyes(F f,float s,int hurt){for(int i=-1;i<=1;i+=2){V o=v(i*.150f*s,0,0);
+  if(hurt){cap(f,add(o,v(-.05f*s,-.05f*s,0)),add(o,v(.05f*s,.05f*s,0)),.018f*s,.018f*s,FIRE);cap(f,add(o,v(-.05f*s,.05f*s,0)),add(o,v(.05f*s,-.05f*s,0)),.018f*s,.018f*s,FIRE);}
+  else{ell(f,o,v(.072f*s,.060f*s,.030f*s),FIRE);ell(f,add(o,v(-i*.012f*s,-.006f*s,.018f*s)),v(.026f*s,.030f*s,.020f*s),LAMP);cap(f,add(o,v(-i*.085f*s,.022f*s,.022f*s)),add(o,v(i*.090f*s,.088f*s,.010f*s)),.030f*s,.024f*s,INK);}}}
+static void leg(F G,V a,V b,int c){cap(G,a,b,.050f,.045f,INK);box(G,add(b,v(0,-.02f,.03f)),I0,v(.105f,.060f,.145f),.05f,c);}
+static void rogue(int k,int a,float t){
+  int act=a==ACT,hurt=a==HELD;float s=S(t),d=S(t*2),w=act?hit(.10f,.40f,.70f,.95f,t):0;shadow=1;
+  F G={v(0,hurt?.08f:0,0),I0};
+  if(k==0){ // printer: spits crumpled paper
+    F B=at(G,v(0,.60f+.03f*fabsf(d),-.04f*w),rot(hurt?-.22f:.05f+.10f*w,0,hurt?.20f*s:.05f*s));
+    for(int i=-1;i<=1;i+=2)leg(G,v(i*.25f,.34f,0),v(i*.28f,.09f+.09f*fmaxf(0,-S(t+(i>0?0:.5f))),.03f+.13f*C(t+(i>0?0:.5f))),RED);
+    box(B,v(0,.0f,0),I0,v(.50f,.30f,.38f),.09f,STEEL);box(B,v(0,-.235f,.0f),I0,v(.515f,.075f,.395f),.05f,NAVY);box(B,v(0,.295f,-.04f),I0,v(.44f,.060f,.30f),.05f,NAVY);
+    box(B,v(0,.40f,-.24f),rot(-.35f,0,0),v(.30f,.24f,.018f),.012f,WHITE);box(B,v(.03f,.44f,-.27f),rot(-.42f,0,.06f),v(.30f,.24f,.014f),.010f,TOAST); // paper tray
+    box(B,v(0,.085f,.365f),I0,v(.42f,.125f,.035f),.03f,INK);F E=at(B,v(0,.085f,.405f),I0);badEyes(E,1.15f,hurt);
+    box(B,v(0,-.115f,.380f),I0,v(.34f,.070f,.030f),.025f,INK);for(int i=-3;i<=3;i++)cone(B,v(i*.085f,-.075f,.41f),rot(PI,0,0),.030f,.004f,.030f,.004f,WHITE);
+    V p=v(0,-.13f,.38f);for(int i=1;i<=5;i++){float u=i/5.f;V n=v(.02f*S(t+u),-.13f-.10f*u*u-.10f*u*(1-w)+.10f*w*u,.38f+.36f*u*(1+.4f*w));box(B,mul(add(p,n),.5f),rot(.45f*u*(1-w),0,0),v(.235f,.012f,.055f),.008f,i%2?WHITE:STEEL);p=n;}
+    ball(B,v(.40f,.355f,.12f),.040f,RED);ball(B,v(.29f,.355f,.12f),.030f,YELLOW);
+    for(int i=-1;i<=1;i+=2){V sh=v(i*.50f,.02f,.05f),hd=v(i*(.72f-.05f*w),-.10f+.36f*w+.05f*s*i,.26f+.10f*w);cap(B,sh,hd,.050f,.050f,INK);ball(B,hd,.105f,RED);}
+    if(w>.05f)for(int i=0;i<3;i++){float u=fmodf(t*1.6f+i*.33f,1);ell(B,v(.10f*(i-1),.02f+.45f*u-.55f*u*u,.55f+.55f*u),v(.085f,.075f,.080f),WHITE);}
+  }else if(k==1){ // robot vacuum: low disc, whirling brushes
+    F B=at(G,v(0,.27f+.012f*S(t*4),0),rot(hurt?-.30f:.02f-.10f*w,0,hurt?.25f*s:.03f*s));
+    cyl(B,v(0,0,0),I0,.62f,.150f,.07f,NAVY);cyl(B,v(0,.10f,0),I0,.56f,.085f,.06f,PURPLE);cyl(B,v(0,-.07f,0),I0,.645f,.050f,.03f,STEEL);
+    cyl(B,v(0,.20f,-.14f),I0,.22f,.070f,.05f,INK);cyl(B,v(0,.27f,-.14f),I0,.15f,.030f,.02f,YELLOW);
+    F E=at(B,v(0,.175f,.43f),rot(-.55f,0,0));box(E,v(0,0,-.015f),I0,v(.31f,.105f,.040f),.04f,INK);badEyes(at(E,v(0,.0f,.030f),I0),1.0f,hurt);
+    box(B,v(0,-.055f,.575f),I0,v(.30f,.070f,.080f),.04f,INK);for(int i=-3;i<=3;i++)cone(B,v(i*.075f,-.015f,.645f),rot(PI,0,0),.026f,.004f,.030f,.004f,WHITE);
+    for(int i=-1;i<=1;i+=2){V c=v(i*.52f,-.16f,.38f);cyl(B,c,I0,.07f,.04f,.02f,YELLOW);for(int j=0;j<3;j++){float an=2*PI*(j/3.f+t*i*(act?2:1));cap(B,c,add(c,v(.24f*sinf(an),-.02f,.24f*cosf(an))),.026f,.034f,PINK);}}
+    if(w>.05f)for(int i=0;i<3;i++){float u=fmodf(1-t*2+i*.33f+4,1);tor(G,v(0,.30f,.80f+.50f*u),rot(PI/2,0,0),.14f+.30f*u,.020f*(1.1f-u),BEAM);}
+  }else{ // alarm clock: the boss
+    float sh=act?.05f*S(t*8)*w:0;F B=at(G,v(sh,.66f+.03f*fabsf(d),0),rot(hurt?-.25f:.04f,0,hurt?.22f*s:.05f*s));
+    for(int i=-1;i<=1;i+=2)leg(G,v(i*.20f,.30f,0),v(i*.27f,.09f+.09f*fmaxf(0,-S(t+(i>0?0:.5f))),.03f+.13f*C(t+(i>0?0:.5f))),NAVY);
+    cyl(B,v(0,0,0),AZ,.50f,.20f,.08f,RED);tor(B,v(0,0,.17f),AZ,.455f,.060f,YELLOW);cyl(B,v(0,0,.17f),AZ,.42f,.035f,.02f,WHITE);
+    for(int i=0;i<12;i++){float an=i*PI/6;box(B,v(.355f*sinf(an),.355f*cosf(an),.212f),rot(0,0,-an),v(i%3?.012f:.020f,i%3?.026f:.042f,.012f),.006f,INK);}
+    F E=at(B,v(0,.10f,.225f),I0);box(E,v(0,.01f,-.012f),I0,v(.29f,.100f,.022f),.02f,INK);badEyes(at(E,v(0,.01f,.012f),I0),.95f,hurt);
+    cap(B,v(0,-.10f,.225f),v(.13f,-.19f,.225f),.018f,.014f,RED);cap(B,v(0,-.10f,.225f),v(-.04f,-.28f,.225f),.022f,.016f,INK);ball(B,v(0,-.10f,.235f),.034f,YELLOW);
+    for(int i=-1;i<=1;i+=2){F K=at(B,v(i*.30f,.50f,0),rot(0,0,-i*.55f));cap(K,v(0,-.12f,0),v(0,.03f,0),.03f,.03f,INK);ell(K,v(0,.06f,0),v(.215f,.150f,.215f),YELLOW);cyl(K,v(0,.0f,0),I0,.225f,.030f,.02f,ORANGE);ball(K,v(0,.20f,0),.040f,INK);}
+    {float hs=act?.16f*S(t*8):.03f*s;cap(B,v(0,.46f,0),v(hs,.70f,0),.026f,.026f,INK);box(B,v(hs,.72f,0),I0,v(.10f,.050f,.050f),.03f,STEEL);}
+    for(int i=-1;i<=1;i+=2){V sd=v(i*.49f,.0f,.02f),hd=v(i*(.76f),-.06f+.42f*w-.04f*s*i,.18f);cap(B,sd,hd,.055f,.055f,INK);ball(B,hd,.125f,NAVY);cyl(B,mix(sd,hd,.62f),AX,.085f,.045f,.02f,YELLOW);}
+    if(w>.05f)for(int k2=0;k2<2;k2++)for(int i=-1;i<=1;i+=2){float u=fmodf(t*3+k2*.5f,1);tor(B,v(i*(.52f+.25f*u),.70f+.12f*u,0),rot(0,0,-i*.9f),.10f+.20f*u,.022f*(1.1f-u),BEAM);}
+  }}
 typedef struct{char name[32];int form,anim,frames,dir0,dir1;}Sheet; // keep in sync with RobotForm.swift
-static Sheet sheets[80];static int ns;
+static Sheet sheets[96];static int ns;
 static void list(void){static const struct{const char*n;int a,f,d0,d1;}O[]={{"idle",IDLE,8,1,1},{"move",MOVE,8,0,8},{"act",ACT,16,1,1},{"sleep",SLEEP,8,1,1},{"held",HELD,8,0,0},{"dance",DANCE,12,0,0}};
   for(int f=0;f<NF;f++)for(int i=0;i<(f?3:6);i++){Sheet*s=sheets+ns++;snprintf(s->name,sizeof s->name,"%s_%s",FORMS[f],O[i].n);s->form=f;s->anim=O[i].a;s->frames=!f&&i<2?12:O[i].f;s->dir0=O[i].d0;s->dir1=O[i].d1;}
-  for(int k=0;k<3;k++)for(int i=0;i<2;i++){Sheet*s=sheets+ns++;snprintf(s->name,sizeof s->name,"foe%d_%s",k,i?"hit":"move");s->form=NF+k;s->anim=i?ACT:MOVE;s->frames=8;s->dir0=s->dir1=2;}}
-static void build(int form,int a,int f,int n){np=0;if(form>=NF)bug(form-NF,a,(float)f/n);else hero(form,a,(float)f/n,f);}
+  for(int k=0;k<3;k++)for(int i=0;i<2;i++){Sheet*s=sheets+ns++;snprintf(s->name,sizeof s->name,"foe%d_%s",k,i?"hit":"move");s->form=NF+k;s->anim=i?ACT:MOVE;s->frames=8;s->dir0=s->dir1=2;}
+  for(int k=0;k<3;k++)for(int i=0;i<3;i++){Sheet*s=sheets+ns++;snprintf(s->name,sizeof s->name,"rogue%d_%s",k,i==0?"move":i==1?"act":"hit");s->form=ROGUE+k;s->anim=i==0?MOVE:i==1?ACT:HELD;s->frames=i==1?12:8;s->dir0=s->dir1=2;}} // keep in sync with Rogue.swift
+static void build(int form,int a,int f,int n){np=0;if(form>=ROGUE)rogue(form-ROGUE,a,(float)f/n);else if(form>=NF)bug(form-NF,a,(float)f/n);else hero(form,a,(float)f/n,f);}
 
 static float dep[N*N],col[N*N*3],dist[N*N];static unsigned char mask[N*N];static float img[N*N*4];
 static void render(float th,unsigned char*out){
