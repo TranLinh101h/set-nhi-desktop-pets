@@ -15,9 +15,9 @@ enum Main {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = Settings()
-    private let popover = NSPopover()
+    private lazy var popover = ControlPopover(settings: settings)
     private let brain = RobotBrain(position: .zero)
     private let panel = RobotPanel()
     private let watcher = SystemWatcher()
@@ -609,24 +609,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.setAccessibilityLabel("Sét Nhí")
         button.target = self
         button.action = #selector(togglePopover)
-        popover.behavior = .transient
-        popover.delegate = self
     }
 
     @objc private func togglePopover() {
-        guard let button = statusItem.button else { return }
-        if popover.isShown { popover.performClose(nil); return }
-        popover.contentViewController = NSHostingController(rootView: ControlPanel(settings: settings))
-        popover.appearance = NSAppearance(named: .darkAqua)
-        NSApp.activate(ignoringOtherApps: true)
-        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        popover.contentViewController?.view.window?.makeKey()
-    }
-
-    // Drop the SwiftUI tree so its animated preview costs nothing while closed.
-    func popoverDidClose(_ notification: Notification) {
-        popover.contentViewController = nil
-        Stills.forget()
+        if let button = statusItem.button { popover.toggle(from: button) }
     }
 
     private func setLoginItem(_ on: Bool) {

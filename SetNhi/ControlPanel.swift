@@ -96,6 +96,44 @@ private enum Palette {
     static let stage = [rgb(0x2B4BB0), rgb(0x141D47)]
 }
 
+/// Shows the control panel below the menu bar icon. Its size never changes while it is open: a popover
+/// that grows is pushed up over the edge of the screen, tabs first.
+@MainActor
+final class ControlPopover: NSObject, NSPopoverDelegate {
+    static let size = CGSize(width: 372, height: 660)
+    private let popover = NSPopover()
+    private let settings: Settings
+
+    init(settings: Settings) {
+        self.settings = settings
+        super.init()
+        popover.behavior = .transient
+        popover.delegate = self
+        popover.appearance = NSAppearance(named: .darkAqua)
+    }
+
+    /// Of the popover's window, while it is shown.
+    var frame: CGRect? { popover.isShown ? popover.contentViewController?.view.window?.frame : nil }
+
+    func toggle(from button: NSView) {
+        if popover.isShown { popover.performClose(nil); return }
+        let room = (button.window?.screen ?? NSScreen.main)?.visibleFrame.height ?? 800
+        let host = NSHostingController(rootView: ControlPanel(settings: settings))
+        host.sizingOptions = []
+        popover.contentViewController = host
+        popover.contentSize = CGSize(width: Self.size.width, height: min(Self.size.height, room - 30))
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        host.view.window?.makeKey()
+    }
+
+    // Drop the SwiftUI tree so its animated preview costs nothing while closed.
+    func popoverDidClose(_ notification: Notification) {
+        popover.contentViewController = nil
+        Stills.forget()
+    }
+}
+
 struct ControlPanel: View {
     @ObservedObject var settings: Settings
     @State private var hovered: RobotForm?
@@ -110,14 +148,21 @@ struct ControlPanel: View {
             stage
             cast
             pages
-            switch page {
-            case .warrior: warriorPage
-            case .pets: petsPage
-            case .work: workPage
-            case .settings:
-                sizes
-                toggles
+            // Only this part scrolls; picture, switches and tabs always stay in view.
+            ScrollView {
+                Group {
+                    switch page {
+                    case .warrior: warriorPage
+                    case .pets: petsPage
+                    case .work: workPage
+                    case .settings: VStack(spacing: 12) { sizes; toggles }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.bottom, 2)
             }
+            .id(page)                           // every tab starts at its top
+            .padding(.horizontal, -14)
             HStack {
                 Button(settings.isVisible ? "Giấu đi" : "Gọi ra") { settings.toggleVisible() }
                 Spacer()
@@ -129,7 +174,8 @@ struct ControlPanel: View {
             .padding(.horizontal, 4)
         }
         .padding(14)
-        .frame(width: 372)
+        .frame(width: ControlPopover.size.width)
+        .frame(maxHeight: .infinity, alignment: .top)
         .background(Palette.background)
         .foregroundStyle(Palette.ink)
         .environment(\.colorScheme, .dark)
