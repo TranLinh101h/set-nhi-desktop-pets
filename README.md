@@ -48,6 +48,10 @@ Needs macOS 13 or later and the Command Line Tools (`xcode-select --install`).
 - Click a character to poke it, drag to carry it, fling to throw it.
 - To uninstall, choose **Thoát** (Quit) in the control panel and delete this folder.
 
+### Share it with another Mac
+
+`./tools/pack_mac.sh` creates `dist/SetNhi-Mac.zip` with the app for Apple silicon and Intel and a short guide. The app is not notarized by Apple, so the other Mac asks for confirmation once, under System Settings > Privacy & Security > Open Anyway.
+
 ## Install on Windows
 
 The Windows 10/11 edition has the corgi and the cat only.

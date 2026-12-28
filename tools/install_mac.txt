@@ -1,0 +1,20 @@
+CÀI SÉT NHÍ, CORGI VÀ MÈO TRÊN MAC
+Cần macOS 13 (Ventura) trở lên. Chạy được trên máy chip Apple và Intel.
+
+1. Kéo SetNhi.app vào thư mục Applications (Ứng dụng).
+
+2. Bấm đúp SetNhi.app. Lần đầu macOS sẽ chặn, vì app chưa được Apple xác nhận.
+   Bấm Done (Xong), đừng bấm Move to Trash (Chuyển vào Thùng rác).
+
+3. Mở System Settings > Privacy & Security, kéo xuống dưới,
+   bấm Open Anyway (Vẫn mở) ở dòng nói về SetNhi, rồi xác nhận.
+   Chỉ phải làm một lần. Chỉ mở nếu bạn nhận file này từ người bạn tin.
+
+4. Bấm icon robot trên thanh menu để mở bảng điều khiển.
+
+BẮN CHỮ KHI XOÁ (không bắt buộc)
+   Mở tab Công việc > Bật quyền, rồi bật Sét Nhí trong mục Accessibility (Trợ năng).
+   App chỉ để ý phím xoá và vị trí con trỏ chữ, không đọc nội dung bạn gõ.
+
+GỠ APP
+   Bấm Thoát trong bảng điều khiển, rồi kéo SetNhi.app vào Thùng rác.
