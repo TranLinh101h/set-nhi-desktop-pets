@@ -38,7 +38,7 @@ final class Settings: ObservableObject {
     @Published var hasBall = false
     var showsPet: Bool { page == .pets && (corgi || cat) }
     @Published var isVisible = true
-    @Published var form = RobotForm.set
+    @Published var form = RobotForm.spark
     @Published var thought = ""
     @Published var unread: [RobotBrain.News] = []
 
@@ -162,7 +162,7 @@ struct ControlPanel: View {
             HStack(spacing: 6) {
                 wide("Biến hình", strong: true) { settings.become(nil) }
                 wide("Thả bug") { settings.releaseFoe() }
-                wide("Dạng gốc") { settings.become(.set) }
+                wide("Dạng gốc") { settings.become(.spark) }
                 wide("Báo thử") { settings.tryReminder() }.disabled(!settings.remind)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
@@ -188,7 +188,7 @@ struct ControlPanel: View {
     /// Who is on the desktop, one switch each.
     private var cast: some View {
         HStack(spacing: 6) {
-            member("Sét Nhí", RobotSprites.shared.still(.set), $settings.robot)
+            member("Sét Nhí", RobotSprites.shared.still(.spark), $settings.robot)
             member("Corgi", SpriteStore.corgi.cell(.sit, row: 1, frame: 0), $settings.corgi)
             member("Mèo", SpriteStore.cat.cell(.sit, row: 1, frame: 0), $settings.cat)
         }

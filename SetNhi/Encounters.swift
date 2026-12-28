@@ -20,7 +20,7 @@ final class Encounters {
         /// Who can take part.
         func suits(_ species: Species) -> Bool { self == .ride ? species == .corgi : self == .pounce ? species == .cat : true }
 
-        fileprivate var form: RobotForm { self == .levitate ? .phep : self == .concert ? .trong : .set }
+        fileprivate var form: RobotForm { self == .levitate ? .mage : self == .concert ? .drums : .spark }
     }
 
     let robot: RobotBrain
@@ -327,7 +327,7 @@ final class Encounters {
         finish()
         shock(hunter)
         say(hunter, ["Méo méo méo... tê!", "Tui bỏ nghề săn!"])
-        robot.change(to: .rua)
+        robot.change(to: .turtle)
         answer(["Giáp rùa! Ai đó?", "Bật giáp! Ủa, mèo hả?"])
     }
 

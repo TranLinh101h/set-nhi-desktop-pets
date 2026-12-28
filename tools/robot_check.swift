@@ -17,7 +17,7 @@ enum RobotCheck {
         expect(b.position.x.isFinite && b.position.y.isFinite && b.squash > 0.5 && b.squash < 1.5 && b.lift >= 0, "\(label) broken numbers")
         expect(b.frame >= 0 && b.frame < b.anim.frames(b.form), "\(label) frame \(b.frame) of \(b.form) \(b.anim)")
         expect(b.direction >= 0 && b.direction < 16, "\(label) direction")
-        expect(b.form == .set || [.idle, .move, .act].contains(b.anim), "\(label) \(b.form) has no \(b.anim)")
+        expect(b.form == .spark || [.idle, .move, .act].contains(b.anim), "\(label) \(b.form) has no \(b.anim)")
         expect(b.fx.particles.count <= FX.limit, "\(label) particles")
     }
     /// Runs with a slowly circling cursor so that it stays awake.
@@ -64,7 +64,7 @@ enum RobotCheck {
         }
         let (b, said, opened) = newsRobot()
         run(b, 1, cursor: mouse); b.update(unread: [zalo], fresh: [zalo]); run(b, 5, cursor: mouse)
-        expect(b.form == .ken, "news without the herald"); expect(hypot(b.position.x - mouse.x, b.position.y - mouse.y) < 260, "stays away with news")
+        expect(b.form == .herald, "news without the herald"); expect(hypot(b.position.x - mouse.x, b.position.y - mouse.y) < 260, "stays away with news")
         expect(said().contains { $0.contains("Zalo có 3 thông báo") }, "says \(said())")
         b.poke(); expect(opened() == "zalo" && b.announcing == nil, "click does not open the app")
         run(b, 1300, rate: 20); expect(!said().contains { $0.contains("Nhắc lại") }, "nags after it was opened")
@@ -80,11 +80,11 @@ enum RobotCheck {
         e.react(to: .keys(3)); e.update(unread: [zalo], fresh: [zalo]); run(e, 1.8, cursor: mouse)
         expect(hypot(e.position.x - from.x, e.position.y - from.y) < 5 && eSaid().contains { $0.contains("Zalo") }, "disturbs typing")
         // Reactions
-        for (event, form) in [(Happening.batteryLow, RobotForm.rua), (.busyMachine, .lua), (.appOpened(.music, "Nhạc"), .trong), (.appOpened(.game, "Cờ"), .kiem), (.scrolledWildly, .thuong)] {
+        for (event, form) in [(Happening.batteryLow, RobotForm.turtle), (.busyMachine, .fire), (.appOpened(.music, "Nhạc"), .drums), (.appOpened(.game, "Cờ"), .sword), (.scrolledWildly, .spear)] {
             let r = robot(); r.autoForms = false; run(r, 26); r.react(to: event); run(r, 6); expect(r.form == form, "\(event) gives \(r.form)")
         }
         let m = robot(); run(m, 1, cursor: still); m.react(to: .dragStarted(files: true)); run(m, 3, cursor: still)
-        expect(m.form == .phep && hypot(m.position.x - still.x, m.position.y - still.y) < 260, "does not follow a file"); m.react(to: .dragEnded(files: true)); run(m, 5); expect(m.isLively || m.anim == .idle, "stuck after a drag")
+        expect(m.form == .mage && hypot(m.position.x - still.x, m.position.y - still.y) < 260, "does not follow a file"); m.react(to: .dragEnded(files: true)); run(m, 5); expect(m.isLively || m.anim == .idle, "stuck after a drag")
         // Picked up, carried, put down, thrown
         let h = robot(); run(h, 1, cursor: h.position); h.pickUp(); run(h, 1, cursor: CGPoint(x: 400, y: 500)); expect(abs(h.position.x - 400) < 12, "does not hang on the cursor")
         h.letGo(); expect(!h.isHeld, "still held"); run(h, 1, cursor: CGPoint(x: 400, y: 500))
@@ -128,8 +128,8 @@ enum RobotCheck {
         let del = robot(); del.autoFoes = false; var fired: [CGPoint] = []; del.onShot = { from, to, _ in fired.append(to); expect(hypot(from.x - del.position.x, from.y - del.position.y) < 140, "shot starts elsewhere") }
         run(del, 1, cursor: mouse); let caret = CGPoint(x: 900, y: 640); del.shoot(at: caret, big: false); expect(fired == [caret], "first shot late")
         for _ in 0..<180 { del.shoot(at: caret, big: false); run(del, 1 / 60.0, cursor: mouse) }
-        expect(fired.count > 25 && fired.count < 60, "\(fired.count) shots in 3 s of holding"); expect(del.form == .phao && !del.facesLeft == (caret.x > del.position.x), "not aiming")
-        run(del, 60); expect(del.form != .phao || del.thought != "Đang bắn chữ", "stuck shooting")
+        expect(fired.count > 25 && fired.count < 60, "\(fired.count) shots in 3 s of holding"); expect(del.form == .cannon && !del.facesLeft == (caret.x > del.position.x), "not aiming")
+        run(del, 60); expect(del.form != .cannon || del.thought != "Đang bắn chữ", "stuck shooting")
         // Shooting never loses news or a fight
         let (dn, dnSaid, _) = newsRobot(); dn.autoFoes = false; dn.update(unread: [zalo], fresh: [zalo]); run(dn, 20, cursor: mouse) { if Int.random(in: 0..<20) == 0 { dn.shoot(at: caret, big: Bool.random()) } }; expect(dnSaid().contains { $0.contains("Zalo") }, "shooting swallows news")
         let df = robot(); df.autoFoes = false; df.releaseFoe(); run(df, 90, rate: 30) { if Int.random(in: 0..<40) == 0 { df.shoot(at: caret, big: false) } }; expect(df.foe == nil, "shooting breaks the fight")
@@ -149,7 +149,7 @@ enum RobotCheck {
         for (text, ok) in [("{\n  \"editor.accessibilitySupport\": \"auto\"\n}", false), ("{\n  // \"editor.accessibilitySupport\": \"off\"\n}", false), ("{\n  \"editor.accessibilitySupport\": \"off\",\n}", true)] { try! Data(text.utf8).write(to: user.appendingPathComponent("settings.json")); expect(ElectronHelp.mayAsk(editor, home: fake) == ok, "VS Code setting \(text)") }
         // Focus: guards the corner with the shield, holds app news, lets own reminders through, tells afterwards
         let (fo, foSaid, _) = newsRobot(); run(fo, 1, cursor: mouse); fo.isFocusing = true; fo.onFoe = { _ in expect(false, "bug while focusing") }; fo.update(unread: [zalo], fresh: [zalo]); run(fo, 900, rate: 20)
-        expect(fo.form == .khien && fo.position.x > screen.maxX - 90 && fo.position.y < 40, "not on guard: \(fo.form) \(fo.position)"); expect(!foSaid().contains { $0.contains("Zalo") }, "disturbs focus")
+        expect(fo.form == .shield && fo.position.x > screen.maxX - 90 && fo.position.y < 40, "not on guard: \(fo.form) \(fo.position)"); expect(!foSaid().contains { $0.contains("Zalo") }, "disturbs focus")
         fo.remind(.init(id: "note:9", app: "", count: nil, text: "họp")); run(fo, 30, rate: 20); expect(foSaid().contains { $0.contains("họp") }, "reminder lost in focus"); fo.onFoe = { _ in }; fo.isFocusing = false; run(fo, 60, rate: 20); expect(foSaid().contains { $0.contains("Zalo") }, "held news lost")
         // Lets a file be dropped on him
         let dr = robot(); run(dr, 1, cursor: still); dr.react(to: .dragStarted(files: true)); run(dr, 4, cursor: still); let stand = dr.position; run(dr, 1, cursor: CGPoint(x: stand.x, y: stand.y + 34)); expect(dr.isCarrying && dr.isTouching(CGPoint(x: stand.x, y: stand.y + 34)), "runs away from the file")

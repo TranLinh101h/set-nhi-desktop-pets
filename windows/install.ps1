@@ -1,4 +1,4 @@
-﻿# Biên dịch và cài Corgi Cursor cho người dùng hiện tại. Không cần quyền admin, không tải gì từ mạng.
+﻿# Compiles and installs Corgi Cursor for the current user. No admin rights, no downloads.
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $target = Join-Path $env:LOCALAPPDATA 'Programs\CorgiCursor'
@@ -6,14 +6,14 @@ $exe = Join-Path $target 'CorgiCursor.exe'
 $build = Join-Path $env:TEMP ('CorgiCursor-' + [guid]::NewGuid().ToString('N'))
 
 try {
-    # Sprite nằm cạnh file này trong bản zip, hoặc ở thư mục macOS trong repo.
-    $sprites = @((Join-Path $here 'sprites'), (Join-Path $here '..\CorgiCursor\Sprites')) |
+    # The sprites are next to this file in the zip, or in the macOS folder of the repository.
+    $sprites = @((Join-Path $here 'sprites'), (Join-Path $here '..\SetNhi\Sprites')) |
         Where-Object { Test-Path (Join-Path $_ 'idle.png') } | Select-Object -First 1
     if (-not $sprites -or -not (Test-Path (Join-Path $here 'src\Program.cs'))) {
         throw 'Thiếu file. Hãy giải nén toàn bộ file zip ra một thư mục rồi chạy lại install.bat.'
     }
 
-    # csc.exe và WPF của .NET Framework 4.7.2 trở lên có sẵn trong Windows 10 (1803+) và Windows 11.
+    # Windows 10 (1803+) and Windows 11 come with csc.exe and WPF of .NET Framework 4.7.2 or later.
     $release = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full' -ErrorAction SilentlyContinue).Release
     if (-not $release -or $release -lt 461808) { throw 'Cần .NET Framework 4.7.2 trở lên. Hãy chạy Windows Update rồi thử lại.' }
     $net = @("$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319", "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319") |
@@ -51,7 +51,7 @@ try {
         catch { Write-Host "Không tạo được lối tắt trong $folder, bỏ qua." -ForegroundColor Yellow }
     }
 
-    # Mục trong Settings > Apps để gỡ cài đặt.
+    # Entry in Settings > Apps for uninstalling.
     $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\CorgiCursor'
     New-Item $entry -Force | Out-Null
     Set-ItemProperty $entry DisplayName 'Corgi Cursor'

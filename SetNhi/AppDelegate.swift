@@ -224,7 +224,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let day = Calendar.current.startOfDay(for: now).timeIntervalSince1970
             if free < 20_000_000_000, UserDefaults.standard.double(forKey: "diskWarned") != day {
                 UserDefaults.standard.set(day, forKey: "diskWarned")
-                mention("Ổ đĩa chỉ còn \(free / 1_000_000_000) GB, dọn bớt đi bạn!", as: .bua)
+                mention("Ổ đĩa chỉ còn \(free / 1_000_000_000) GB, dọn bớt đi bạn!", as: .hammer)
             }
         }
     }
@@ -235,9 +235,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func tell(_ event: ServerWatcher.Event) {
         switch event {
-        case .started(let s): mention("\(s.project) chạy ở cổng \(s.port) rồi!", as: .khoan)
-        case .stopped(let s): mention("Ơ, \(s.project) (cổng \(s.port)) vừa tắt!", as: .lua)
-        case .clash(let port, let names): mention("Cổng \(port) đang có \(names.joined(separator: " và ")) giành nhau!", as: .kiem)
+        case .started(let s): mention("\(s.project) chạy ở cổng \(s.port) rồi!", as: .drill)
+        case .stopped(let s): mention("Ơ, \(s.project) (cổng \(s.port)) vừa tắt!", as: .fire)
+        case .clash(let port, let names): mention("Cổng \(port) đang có \(names.joined(separator: " và ")) giành nhau!", as: .sword)
         }
         setFast(true)
     }
@@ -576,7 +576,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func setUpStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = statusItem.button else { return }
-        if let cell = RobotSprites.shared.still(.set),
+        if let cell = RobotSprites.shared.still(.spark),
            let face = cell.cropping(to: CGRect(x: cell.width * 27 / 100, y: cell.height * 18 / 100, width: cell.width * 46 / 100, height: cell.height * 46 / 100)) {
             button.image = NSImage(cgImage: face, size: NSSize(width: 21, height: 21))
         } else {

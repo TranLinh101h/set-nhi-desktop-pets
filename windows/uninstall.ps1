@@ -1,4 +1,4 @@
-﻿# Gỡ Corgi Cursor của người dùng hiện tại.
+﻿# Removes Corgi Cursor of the current user.
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:LOCALAPPDATA 'Programs\CorgiCursor'
 $exe = Join-Path $target 'CorgiCursor.exe'

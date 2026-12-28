@@ -98,8 +98,8 @@ static void blade(F w,float l,float wd,int c){ // along +y from the hand
 static void gem(F f,V p,M r,float s,int c){F g=at(f,p,r);cone(g,v(0,.5f*s,0),I0,.42f*s,.02f,.5f*s,.015f,c);cone(g,v(0,-.22f*s,0),I0,.05f*s,.42f*s,.22f*s,.015f,c);}
 static void trailArc(F g,V c,M r,float R,float a0,float a1,float w,int col){F q=at(g,c,r);V p=v(R*sinf(a0),R*cosf(a0),0);for(int i=1;i<=9;i++){float u=i/9.f,an=mixf(a0,a1,u);V n=v(R*sinf(an),R*cosf(an),0);cap(q,p,n,w*sinf(PI*(u-.10f)*.95f)+.006f,w*sinf(PI*u*.95f)+.006f,col);p=n;}}
 
-enum{SET,KIEM,KHIEN,CUNG,BUA,THUONG,NINJA,PHICONG,PHAO,PHEP,BANG,LUA,KHOAN,TRONG,RUA,KEN,NF};
-static const char*FORMS[]={"set","kiem","khien","cung","bua","thuong","ninja","phicong","phao","phep","bang","lua","khoan","trong","rua","ken"};
+enum{F_SPARK,F_SWORD,F_SHIELD,F_BOW,F_HAMMER,F_SPEAR,F_NINJA,F_PILOT,F_CANNON,F_MAGE,F_ICE,F_FIRE,F_DRILL,F_DRUMS,F_TURTLE,F_HERALD,NF};
+static const char*FORMS[]={"spark","sword","shield","bow","hammer","spear","ninja","pilot","cannon","mage","ice","fire","drill","drums","turtle","herald"};
 static const struct{int main,trim;}LOOK[NF]={{BLUE,YELLOW},{RED,YELLOW},{STEEL,YELLOW},{GREEN,YELLOW},{ORANGE,STEEL},{TEAL,WHITE},{PURPLE,INK},{WHITE,RED},{ORANGE,INK},{PURPLE,YELLOW},{ICE,WHITE},{RED,ORANGE},{YELLOW,INK},{PINK,WHITE},{GREEN,TOAST},{YELLOW,RED}};
 enum{IDLE,MOVE,ACT,SLEEP,HELD,DANCE};
 static F root0(float yaw,float back){F f={{0,0,back},rot(0,yaw,0)};return f;}
@@ -107,7 +107,7 @@ static float hit(float a,float b,float c,float d,float t){return ss(a,b,t)*ss(d,
 
 static void hero(int form,int a,float t,int f){
   int A=LOOK[form].main,T=LOOK[form].trim;float s=S(t),d=S(t*2);
-  int flies=form==PHICONG||form==PHEP;
+  int flies=form==F_PILOT||form==F_MAGE;
   // pose
   V R=v(.53f,.45f+.015f*s,.16f),Lh=v(-.53f,.45f-.015f*s,.14f);M WR=rot(.18f,0,-.22f),WL=rot(.18f,0,.22f);
   float bob=.014f*s,hop=0,stride=0,pitch=0,roll=0,twist=0,yaw=0,hp=0,hy=.14f*S(t),hr=.03f*s,back=0,power=0;int e=OPEN;shadow=1;
@@ -117,27 +117,27 @@ static void hero(int form,int a,float t,int f){
   if(a==HELD){hop=.10f;shadow=.001f;bob=.16f;e=WIDE;R=v(.62f,.82f+.10f*d,.14f);Lh=v(-.62f,.82f-.10f*d,.14f);roll=.05f*s;stride=.55f;}
   if(a==DANCE){bob=.05f*fabsf(d);roll=.13f*s;hr=-.20f*s;e=HAPPY;R=v(.60f,.82f+.36f*s,.18f);Lh=v(-.60f,.82f-.36f*s,.18f);hop=.05f*fabsf(d);}
   if(a==ACT){hy=0;e=ANGRY;switch(form){
-    case SET:{power=hit(.10f,.45f,.80f,.98f,t);R=v(mixf(.53f,.20f,power),mixf(.45f,1.62f,power),.12f);Lh=v(-.56f,.40f,.18f);hp=-.18f*power;hop=.03f*power*fabsf(S(t*5));break;}
-    case KIEM:{float w=hit(.05f,.25f,.75f,.95f,t);yaw=4*PI*ss(.20f,.80f,t);R=v(.60f+.06f*w,.62f,.10f);Lh=v(-.60f-.06f*w,.62f,.10f);WR=rot(mixf(.18f,.0f,w),0,mixf(-.22f,-1.45f,w));WL=rot(mixf(.18f,0,w),0,mixf(.22f,1.45f,w));hop=.10f*sinf(PI*cl((t-.2f)/.6f,0,1));power=hit(.22f,.32f,.68f,.80f,t);break;}
-    case KHIEN:{float w=hit(.10f,.30f,.70f,.92f,t);Lh=v(-.18f*w-.40f*(1-w),.52f,.20f+.36f*w);back=.10f*w;pitch=.16f*w;power=hit(.28f,.36f,.55f,.75f,t);break;}
-    case CUNG:{float w=hit(.05f,.35f,.62f,.90f,t),pull=ss(.20f,.50f,t)*(t<.56f);yaw=-.95f*w;Lh=v(-.62f,.74f,.10f);R=v(mixf(-.40f,.34f,pull)*w+.50f*(1-w),mixf(.45f,.76f,w),.16f);power=pull;hy=-.5f*w;break;}
-    case BUA:{float u=hit(.05f,.35f,.42f,.55f,t),h=ss(.42f,.55f,t)*ss(1.f,.82f,t);R=v(.30f,.55f+.85f*u-.10f*h,.20f-.15f*u+.30f*h);Lh=v(-.26f,.50f+.80f*u-.10f*h,.22f-.15f*u+.28f*h);WR=rot(-.75f*u+1.75f*h+.18f*(1-u)*(1-h),0,.0f);hop=.16f*u;pitch=.28f*h-.14f*u;power=h;break;}
-    case THUONG:{float w=hit(.05f,.25f,.80f,.95f,t),j=fmaxf(0,S(t*2.f-.25f))*w;R=v(.42f,.62f,.05f+.48f*j);WR=rot(mixf(.18f,1.48f,w),0,-.10f);pitch=.14f*j;twist=-.30f*j;power=j;break;}
-    case NINJA:{float th=hit(.25f,.42f,.55f,.80f,t);R=v(.40f-.10f*th,.85f+.12f*th,-.05f+.60f*th);Lh=v(-.20f,.66f,.36f);hop=.20f*sinf(PI*t);yaw=-2*PI*ss(.02f,.40f,t);power=ss(.40f,.44f,t)*ss(1,.9f,t);break;}
-    case PHICONG:{roll=2*PI*ss(.10f,.90f,t);R=v(.62f,.60f,.0f);Lh=v(-.62f,.60f,.0f);power=1;e=HAPPY;break;}
-    case PHAO:{float w=hit(.05f,.25f,.80f,.95f,t);R=v(.48f,.44f,.26f);Lh=v(-.48f,.44f,.26f);back=-.10f*(hit(.30f,.34f,.36f,.50f,t)+hit(.58f,.62f,.64f,.78f,t));pitch=.08f*w+back*1.2f;power=hit(.28f,.33f,.38f,.50f,t)+hit(.56f,.61f,.66f,.78f,t);break;}
-    case PHEP:{float w=hit(.08f,.30f,.80f,.96f,t);R=v(.52f,.50f+.50f*w,.20f);WR=rot(.10f,0,-.12f+.10f*d*w);Lh=v(-.58f,.50f+.42f*w,.24f);power=w;e=HAPPY;break;}
-    case BANG:{float w=hit(.08f,.30f,.70f,.94f,t);R=v(.56f,.50f+.18f*w,.10f+.32f*w);Lh=v(-.56f,.50f+.18f*w,.10f+.32f*w);power=w;hop=.05f*w;break;}
-    case LUA:{float u=fmaxf(0,S(t*3)),w=fmaxf(0,-S(t*3));R=v(.34f-.10f*u,.60f+.06f*u,.18f+.52f*u);Lh=v(-.34f+.10f*w,.60f+.06f*w,.18f+.52f*w);twist=.30f*(w-u);pitch=.10f;power=1;break;}
-    case KHOAN:{float w=hit(.08f,.28f,.82f,.96f,t);R=v(.40f,.56f+.012f*S(t*8)*w,.20f+.30f*w);pitch=.16f*w;roll=.015f*S(t*8)*w;power=w;break;}
-    case TRONG:{float u=fmaxf(0,S(t*2)),w=fmaxf(0,-S(t*2));R=v(.40f,.72f+.32f*w-.10f*u,.36f);Lh=v(-.40f,.72f+.32f*u-.10f*w,.36f);WR=rot(1.05f-.8f*w,0,.35f);WL=rot(1.05f-.8f*u,0,-.35f);bob=.04f*fabsf(d);hr=.14f*s;e=HAPPY;power=fmaxf(u,w);break;}
-    case RUA:{float w=hit(.05f,.25f,.80f,.96f,t);yaw=4*PI*ss(.20f,.82f,t);bob=-.16f*w;hp=.30f*w;R=v(.34f,.44f,.34f);Lh=v(-.34f,.44f,.34f);power=w;e=t>.2f&&t<.8f?SHUT:HAPPY;break;}
-    case KEN:{float w=hit(.06f,.20f,.86f,.97f,t);R=v(mixf(.53f,.14f,w),mixf(.45f,.93f,w),mixf(.16f,.52f,w));WR=rot(mixf(.18f,1.20f,w),0,mixf(-.22f,.0f,w));Lh=v(-.56f,.44f,.10f);hp=-.12f*w;roll=.05f*S(t*4)*w;hop=.04f*w*fabsf(S(t*4));power=w;e=w>.5f?WIDE:HAPPY;break;}
+    case F_SPARK:{power=hit(.10f,.45f,.80f,.98f,t);R=v(mixf(.53f,.20f,power),mixf(.45f,1.62f,power),.12f);Lh=v(-.56f,.40f,.18f);hp=-.18f*power;hop=.03f*power*fabsf(S(t*5));break;}
+    case F_SWORD:{float w=hit(.05f,.25f,.75f,.95f,t);yaw=4*PI*ss(.20f,.80f,t);R=v(.60f+.06f*w,.62f,.10f);Lh=v(-.60f-.06f*w,.62f,.10f);WR=rot(mixf(.18f,.0f,w),0,mixf(-.22f,-1.45f,w));WL=rot(mixf(.18f,0,w),0,mixf(.22f,1.45f,w));hop=.10f*sinf(PI*cl((t-.2f)/.6f,0,1));power=hit(.22f,.32f,.68f,.80f,t);break;}
+    case F_SHIELD:{float w=hit(.10f,.30f,.70f,.92f,t);Lh=v(-.18f*w-.40f*(1-w),.52f,.20f+.36f*w);back=.10f*w;pitch=.16f*w;power=hit(.28f,.36f,.55f,.75f,t);break;}
+    case F_BOW:{float w=hit(.05f,.35f,.62f,.90f,t),pull=ss(.20f,.50f,t)*(t<.56f);yaw=-.95f*w;Lh=v(-.62f,.74f,.10f);R=v(mixf(-.40f,.34f,pull)*w+.50f*(1-w),mixf(.45f,.76f,w),.16f);power=pull;hy=-.5f*w;break;}
+    case F_HAMMER:{float u=hit(.05f,.35f,.42f,.55f,t),h=ss(.42f,.55f,t)*ss(1.f,.82f,t);R=v(.30f,.55f+.85f*u-.10f*h,.20f-.15f*u+.30f*h);Lh=v(-.26f,.50f+.80f*u-.10f*h,.22f-.15f*u+.28f*h);WR=rot(-.75f*u+1.75f*h+.18f*(1-u)*(1-h),0,.0f);hop=.16f*u;pitch=.28f*h-.14f*u;power=h;break;}
+    case F_SPEAR:{float w=hit(.05f,.25f,.80f,.95f,t),j=fmaxf(0,S(t*2.f-.25f))*w;R=v(.42f,.62f,.05f+.48f*j);WR=rot(mixf(.18f,1.48f,w),0,-.10f);pitch=.14f*j;twist=-.30f*j;power=j;break;}
+    case F_NINJA:{float th=hit(.25f,.42f,.55f,.80f,t);R=v(.40f-.10f*th,.85f+.12f*th,-.05f+.60f*th);Lh=v(-.20f,.66f,.36f);hop=.20f*sinf(PI*t);yaw=-2*PI*ss(.02f,.40f,t);power=ss(.40f,.44f,t)*ss(1,.9f,t);break;}
+    case F_PILOT:{roll=2*PI*ss(.10f,.90f,t);R=v(.62f,.60f,.0f);Lh=v(-.62f,.60f,.0f);power=1;e=HAPPY;break;}
+    case F_CANNON:{float w=hit(.05f,.25f,.80f,.95f,t);R=v(.48f,.44f,.26f);Lh=v(-.48f,.44f,.26f);back=-.10f*(hit(.30f,.34f,.36f,.50f,t)+hit(.58f,.62f,.64f,.78f,t));pitch=.08f*w+back*1.2f;power=hit(.28f,.33f,.38f,.50f,t)+hit(.56f,.61f,.66f,.78f,t);break;}
+    case F_MAGE:{float w=hit(.08f,.30f,.80f,.96f,t);R=v(.52f,.50f+.50f*w,.20f);WR=rot(.10f,0,-.12f+.10f*d*w);Lh=v(-.58f,.50f+.42f*w,.24f);power=w;e=HAPPY;break;}
+    case F_ICE:{float w=hit(.08f,.30f,.70f,.94f,t);R=v(.56f,.50f+.18f*w,.10f+.32f*w);Lh=v(-.56f,.50f+.18f*w,.10f+.32f*w);power=w;hop=.05f*w;break;}
+    case F_FIRE:{float u=fmaxf(0,S(t*3)),w=fmaxf(0,-S(t*3));R=v(.34f-.10f*u,.60f+.06f*u,.18f+.52f*u);Lh=v(-.34f+.10f*w,.60f+.06f*w,.18f+.52f*w);twist=.30f*(w-u);pitch=.10f;power=1;break;}
+    case F_DRILL:{float w=hit(.08f,.28f,.82f,.96f,t);R=v(.40f,.56f+.012f*S(t*8)*w,.20f+.30f*w);pitch=.16f*w;roll=.015f*S(t*8)*w;power=w;break;}
+    case F_DRUMS:{float u=fmaxf(0,S(t*2)),w=fmaxf(0,-S(t*2));R=v(.40f,.72f+.32f*w-.10f*u,.36f);Lh=v(-.40f,.72f+.32f*u-.10f*w,.36f);WR=rot(1.05f-.8f*w,0,.35f);WL=rot(1.05f-.8f*u,0,-.35f);bob=.04f*fabsf(d);hr=.14f*s;e=HAPPY;power=fmaxf(u,w);break;}
+    case F_TURTLE:{float w=hit(.05f,.25f,.80f,.96f,t);yaw=4*PI*ss(.20f,.82f,t);bob=-.16f*w;hp=.30f*w;R=v(.34f,.44f,.34f);Lh=v(-.34f,.44f,.34f);power=w;e=t>.2f&&t<.8f?SHUT:HAPPY;break;}
+    case F_HERALD:{float w=hit(.06f,.20f,.86f,.97f,t);R=v(mixf(.53f,.14f,w),mixf(.45f,.93f,w),mixf(.16f,.52f,w));WR=rot(mixf(.18f,1.20f,w),0,mixf(-.22f,.0f,w));Lh=v(-.56f,.44f,.10f);hp=-.12f*w;roll=.05f*S(t*4)*w;hop=.04f*w*fabsf(S(t*4));power=w;e=w>.5f?WIDE:HAPPY;break;}
   }}
-  if(flies&&a<=ACT){shadow=.001f;hop=.18f+.03f*s;if(a==MOVE){pitch=form==PHICONG?.62f:.24f;bob=0;stride=0;if(form==PHICONG){R=v(.60f,.56f,-.06f);Lh=v(-.60f,.56f,-.06f);}else R=v(.54f,.60f,.20f);}}
-  if(form==KHIEN&&a==MOVE)Lh=v(-.46f,.50f,.26f);
-  if(form==BUA&&a==MOVE){R=v(.42f,.66f,.02f);WR=rot(-1.0f,0,-.2f);} // over the shoulder
-  if(form==THUONG&&a==MOVE)WR=rot(1.05f,0,-.08f);
+  if(flies&&a<=ACT){shadow=.001f;hop=.18f+.03f*s;if(a==MOVE){pitch=form==F_PILOT?.62f:.24f;bob=0;stride=0;if(form==F_PILOT){R=v(.60f,.56f,-.06f);Lh=v(-.60f,.56f,-.06f);}else R=v(.54f,.60f,.20f);}}
+  if(form==F_SHIELD&&a==MOVE)Lh=v(-.46f,.50f,.26f);
+  if(form==F_HAMMER&&a==MOVE){R=v(.42f,.66f,.02f);WR=rot(-1.0f,0,-.2f);} // over the shoulder
+  if(form==F_SPEAR&&a==MOVE)WR=rot(1.05f,0,-.08f);
   F G=root0(yaw,back);F W=G;if(flies&&(pitch||roll)&&a!=IDLE){W=at(G,v(0,.62f,0),rot(pitch,0,roll));W=at(W,v(0,-.62f,0),I0);pitch=0;roll=0;}
   // legs
   float hipY=.36f+hop+bob;
@@ -147,60 +147,60 @@ static void hero(int form,int a,float t,int f){
   F B=at(W,v(0,.54f+bob+hop,0),rot(pitch,twist,roll));
   box(B,v(0,-.02f,0),I0,v(.24f,.20f,.18f),.11f,NAVY);box(B,v(0,.065f,.045f),I0,v(.27f,.125f,.185f),.08f,BLUE);box(B,v(0,-.165f,0),I0,v(.225f,.045f,.185f),.03f,INK);box(B,v(0,-.165f,.175f),I0,v(.055f,.045f,.025f),.02f,T);
   for(int i=-1;i<=1;i+=2){box(B,v(i*.165f,.085f,.205f),rot(0,i*.25f,-i*.35f),v(.090f,.060f,.030f),.025f,A);box(B,v(i*.165f,-.245f,.09f),rot(-.28f,0,i*.14f),v(.085f,.085f,.028f),.025f,A);}
-  cyl(B,v(0,.04f,.225f),AZ,.080f,.030f,.02f,T);if(form==SET)bolt(B,v(0,.04f,.262f),.62f,CYAN);else ball(B,v(0,.04f,.235f),.052f,CYAN);
+  cyl(B,v(0,.04f,.225f),AZ,.080f,.030f,.02f,T);if(form==F_SPARK)bolt(B,v(0,.04f,.262f),.62f,CYAN);else ball(B,v(0,.04f,.235f),.052f,CYAN);
   // scarf of light
-  if(form!=RUA&&form!=PHICONG&&form!=PHAO){int sc=form==SET?CYAN:A;tor(B,v(0,.215f,0),I0,.165f,.052f,sc);for(int k=0;k<2;k++){V p=v((k?-.07f:.07f),.20f,-.17f);for(int i=1;i<=3;i++){float u=i/3.f,sp=a==MOVE?1:.45f;V n=add(p,v((k?-.05f:.05f)+.05f*S(t+u*.5f+k*.3f),-.11f+.09f*sp+.04f*S(t*(a==MOVE?2:1)+u*.4f+k*.2f),-.09f-.08f*sp));cap(B,p,n,.050f-.010f*i,.044f-.010f*i,sc);p=n;}}}
+  if(form!=F_TURTLE&&form!=F_PILOT&&form!=F_CANNON){int sc=form==F_SPARK?CYAN:A;tor(B,v(0,.215f,0),I0,.165f,.052f,sc);for(int k=0;k<2;k++){V p=v((k?-.07f:.07f),.20f,-.17f);for(int i=1;i<=3;i++){float u=i/3.f,sp=a==MOVE?1:.45f;V n=add(p,v((k?-.05f:.05f)+.05f*S(t+u*.5f+k*.3f),-.11f+.09f*sp+.04f*S(t*(a==MOVE?2:1)+u*.4f+k*.2f),-.09f-.08f*sp));cap(B,p,n,.050f-.010f*i,.044f-.010f*i,sc);p=n;}}}
   // arms: shoulders belong to the torso, hands to the world
   F HR,HL;for(int i=0;i<2;i++){float sg=i?-1:1;V h=i?Lh:R;h.y+=hop+(a==MOVE||a==IDLE?bob:0);
     V sh=add(B.p,mv(B.r,v(sg*.335f,.115f,0)));V hw=add(W.p,mv(W.r,h));V el=add(mul(add(sh,hw),.5f),mv(W.r,v(sg*.055f,-.035f,-.035f)));F Z={{0,0,0},I0};
     cap(Z,sh,el,.056f,.052f,INK);cap(Z,el,hw,.066f,.088f,NAVY);{F g={mix(el,hw,.55f),W.r};ball(g,v(0,0,0),.098f,A);}ball(Z,hw,.100f,NAVY);
-    F P=at(B,v(sg*.375f,.165f,0),rot(0,0,-sg*.30f));float big=form==BUA||form==KHIEN||form==KHOAN?1.22f:form==NINJA?.82f:1;ell(P,v(0,0,0),v(.165f*big,.125f*big,.170f*big),A);ell(P,v(0,-.045f*big,0),v(.175f*big,.060f*big,.180f*big),T);if(form==SET)gem(P,v(sg*.06f,.12f,0),rot(0,0,-sg*.5f),.13f,CYAN);
+    F P=at(B,v(sg*.375f,.165f,0),rot(0,0,-sg*.30f));float big=form==F_HAMMER||form==F_SHIELD||form==F_DRILL?1.22f:form==F_NINJA?.82f:1;ell(P,v(0,0,0),v(.165f*big,.125f*big,.170f*big),A);ell(P,v(0,-.045f*big,0),v(.175f*big,.060f*big,.180f*big),T);if(form==F_SPARK)gem(P,v(sg*.06f,.12f,0),rot(0,0,-sg*.5f),.13f,CYAN);
     F q={hw,mm(W.r,i?WL:WR)};if(i)HL=q;else HR=q;}
   // head: helmet, dark visor, eyes
   F H=at(B,v(0,.525f,.01f),rot(hp,hy,hr));
-  box(H,v(0,.01f,-.01f),I0,v(.43f,.33f,.36f),.25f,NAVY);box(H,v(0,-.035f,.275f),I0,v(.325f,.175f,.10f),.10f,INK);F E=at(H,v(0,-.045f,.372f),I0);eyes(E,1.12f,e,form==LUA?FIRE:form==PHEP||form==NINJA?GRAPE:CYAN);
+  box(H,v(0,.01f,-.01f),I0,v(.43f,.33f,.36f),.25f,NAVY);box(H,v(0,-.035f,.275f),I0,v(.325f,.175f,.10f),.10f,INK);F E=at(H,v(0,-.045f,.372f),I0);eyes(E,1.12f,e,form==F_FIRE?FIRE:form==F_MAGE||form==F_NINJA?GRAPE:CYAN);
   for(int i=-1;i<=1;i+=2){box(H,v(i*.165f,.135f,.335f),rot(-.20f,i*.18f,i*.20f),v(.175f,.052f,.045f),.04f,A); // brow plates
     box(H,v(i*.330f,-.165f,.215f),rot(0,i*.45f,i*.30f),v(.075f,.125f,.105f),.05f,A);cyl(H,v(i*.430f,-.01f,-.02f),AX,.115f,.045f,.03f,T);cyl(H,v(i*.470f,-.01f,-.02f),AX,.062f,.022f,.02f,CYAN);}
   box(H,v(0,-.235f,.275f),I0,v(.115f,.050f,.085f),.04f,NAVY);
   // what makes each form
   switch(form){
-  case SET:{ // one jagged lightning crest, swept back to one side
+  case F_SPARK:{ // one jagged lightning crest, swept back to one side
     V p=v(0,.22f,.24f);V q[4]={v(.05f,.46f,.14f),v(-.06f,.48f,.04f),v(.03f,.74f,-.10f),v(0,0,0)};for(int i=0;i<3;i++){cap(H,p,q[i],.055f-.014f*i,.046f-.014f*i,YELLOW);p=q[i];}
     if(power>.05f){V hd=R;hd.y+=hop;F g=at(W,hd,I0);ball(g,v(0,.17f,0),.12f*power+.02f*power*S(t*6),CYAN);ball(g,v(0,.17f,.03f),.075f*power,WHITE);for(int k=0;k<4;k++){float w=2*PI*(k/4.f+t);V p0=v(0,.17f,0);for(int i=1;i<=3;i++){float r=.10f*i*power;V n=v(r*cosf(w+.35f*((i+f)%2?1:-1)),.17f+r*sinf(w+.35f*((i+f)%2?1:-1)),0);cap(g,p0,n,.016f,.012f,CYAN);p0=n;}}}break;}
-  case KIEM:{for(int i=-1;i<=1;i+=2)cap(H,v(i*.10f,.30f,.12f),v(i*.20f,.52f,-.14f),.050f,.012f,A);blade(HR,.62f,.055f,CYAN);blade(HL,.62f,.055f,CYAN);if(power>.1f)for(int k=0;k<2;k++)trailArc(W,v(0,.62f+hop,0),rot(PI/2,0,0),1.02f,k*PI+.35f,k*PI+1.9f,.055f*power,BEAM);break;}
-  case KHIEN:{box(H,v(0,.33f,-.02f),I0,v(.045f,.11f,.27f),.04f,A);F K=HL;K.r=W.r;box(K,v(-.02f,.03f,.13f),rot(0,-.10f,0),v(.27f,.36f,.050f),.05f,STEEL);box(K,v(-.02f,.03f,.165f),rot(0,-.10f,0),v(.215f,.300f,.040f),.04f,NAVY);bolt(K,v(-.025f,.04f,.215f),1.9f,YELLOW);blade(HR,.36f,.060f,STEEL);if(power>.05f)for(int k=0;k<3;k++)tor(K,v(0,.03f,.22f+.09f*k*power),rot(PI/2,0,0),.20f+.11f*k*power,.018f,BEAM);break;}
-  case CUNG:{cone(H,v(0,.34f,-.10f),rot(-.55f,0,0),.24f,.02f,.16f,.04f,A);cap(H,v(.26f,.22f,.05f),v(.40f,.52f,-.18f),.030f,.045f,YELLOW);F K=HL;K.r=a==ACT?mm(W.r,rot(0,PI/2,0)):mm(W.r,rot(0,.5f,0)); // bow in the y-z plane of K
+  case F_SWORD:{for(int i=-1;i<=1;i+=2)cap(H,v(i*.10f,.30f,.12f),v(i*.20f,.52f,-.14f),.050f,.012f,A);blade(HR,.62f,.055f,CYAN);blade(HL,.62f,.055f,CYAN);if(power>.1f)for(int k=0;k<2;k++)trailArc(W,v(0,.62f+hop,0),rot(PI/2,0,0),1.02f,k*PI+.35f,k*PI+1.9f,.055f*power,BEAM);break;}
+  case F_SHIELD:{box(H,v(0,.33f,-.02f),I0,v(.045f,.11f,.27f),.04f,A);F K=HL;K.r=W.r;box(K,v(-.02f,.03f,.13f),rot(0,-.10f,0),v(.27f,.36f,.050f),.05f,STEEL);box(K,v(-.02f,.03f,.165f),rot(0,-.10f,0),v(.215f,.300f,.040f),.04f,NAVY);bolt(K,v(-.025f,.04f,.215f),1.9f,YELLOW);blade(HR,.36f,.060f,STEEL);if(power>.05f)for(int k=0;k<3;k++)tor(K,v(0,.03f,.22f+.09f*k*power),rot(PI/2,0,0),.20f+.11f*k*power,.018f,BEAM);break;}
+  case F_BOW:{cone(H,v(0,.34f,-.10f),rot(-.55f,0,0),.24f,.02f,.16f,.04f,A);cap(H,v(.26f,.22f,.05f),v(.40f,.52f,-.18f),.030f,.045f,YELLOW);F K=HL;K.r=a==ACT?mm(W.r,rot(0,PI/2,0)):mm(W.r,rot(0,.5f,0)); // bow in the y-z plane of K
     F Q=a==ACT?at(K,v(0,0,0),rot(0,PI,0)):K;V p=v(0,-.50f,-.17f);for(int i=1;i<=8;i++){float u=-1+i/4.f;V n=v(0,.50f*u,.05f-.22f*u*u);cap(Q,p,n,.032f,.032f,i<2||i>7?YELLOW:A);p=n;}float pl=a==ACT?.62f*power:0;cap(Q,v(0,.50f,-.17f),v(0,.02f,-.17f-pl),.010f,.010f,CYAN);cap(Q,v(0,-.50f,-.17f),v(0,.02f,-.17f-pl),.010f,.010f,CYAN);
     if(a==ACT&&t>.2f&&t<.80f){float fly=t<.56f?-pl:(t-.56f)*3.2f;cap(Q,v(0,.02f,-.15f+fly),v(0,.02f,.35f+fly),.018f,.018f,CYAN);cone(Q,v(0,.02f,.40f+fly),rot(PI/2,0,0),.06f,.005f,.07f,.01f,YELLOW);}
     cyl(B,v(.12f,.05f,-.27f),rot(0,0,-.35f),.085f,.22f,.03f,CRUST);for(int i=0;i<3;i++)cap(B,v(.17f+i*.045f,.24f,-.27f-.02f*i),v(.21f+i*.045f,.38f,-.27f-.02f*i),.014f,.028f,i%2?WHITE:YELLOW);break;}
-  case BUA:{for(int i=-1;i<=1;i+=2){cap(H,v(i*.36f,.17f,.02f),v(i*.55f,.25f,.06f),.075f,.055f,STEEL);cap(H,v(i*.55f,.25f,.06f),v(i*.56f,.46f,.10f),.055f,.012f,STEEL);}
+  case F_HAMMER:{for(int i=-1;i<=1;i+=2){cap(H,v(i*.36f,.17f,.02f),v(i*.55f,.25f,.06f),.075f,.055f,STEEL);cap(H,v(i*.55f,.25f,.06f),v(i*.56f,.46f,.10f),.055f,.012f,STEEL);}
     cap(HR,v(0,-.22f,0),v(0,.52f,0),.036f,.036f,CRUST);box(HR,v(0,.60f,0),I0,v(.17f,.15f,.27f),.05f,STEEL);for(int i=-1;i<=1;i+=2)box(HR,v(0,.60f,i*.25f),I0,v(.195f,.175f,.055f),.04f,A);bolt(at(HR,v(.18f,.60f,0),rot(0,PI/2,0)),v(0,0,0),1.1f,CYAN);
     if(power>.3f)for(int k=0;k<8;k++){float w=2*PI*k/8;float r=.25f+.30f*ss(.52f,.80f,t);V p=v(r*sinf(w),.06f+.12f*sinf(PI*cl((t-.52f)/.35f,0,1)),.72f+r*.6f*cosf(w));ball(W,p,.055f*power,k%2?TOAST:CRUST);}break;}
-  case THUONG:{cap(H,v(0,.28f,.14f),v(0,.56f,-.06f),.055f,.030f,A);cap(H,v(0,.56f,-.06f),v(0,.50f,-.38f),.085f,.02f,WHITE);
+  case F_SPEAR:{cap(H,v(0,.28f,.14f),v(0,.56f,-.06f),.055f,.030f,A);cap(H,v(0,.56f,-.06f),v(0,.50f,-.38f),.085f,.02f,WHITE);
     cap(HR,v(0,-.55f,0),v(0,.62f,0),.028f,.028f,NAVY);cone(HR,v(0,.80f,0),I0,.10f,.006f,.18f,.012f,CYAN);tor(HR,v(0,.62f,0),I0,.07f,.028f,YELLOW);for(int i=-1;i<=1;i+=2)cap(HR,v(0,.60f,0),v(i*.16f,.76f,0),.028f,.008f,YELLOW);
     if(power>.2f)for(int k=0;k<3;k++){float w=2*PI*(k/3.f+t*2);cap(HR,v(.17f*cosf(w),.35f,.17f*sinf(w)),v(.10f*cosf(w),.98f*power,.10f*sinf(w)),.012f,.026f*power,BEAM);}break;}
-  case NINJA:{box(H,v(0,.13f,.0f),I0,v(.445f,.060f,.385f),.05f,A);for(int i=0;i<2;i++)cap(H,v(0,.13f,-.38f),v((i?-.10f:.12f)+.05f*S(t+i*.3f),.02f-.16f*i+(a==MOVE?.10f:0),-.68f),.050f,.030f,A);box(H,v(0,.14f,.38f),I0,v(.12f,.055f,.03f),.02f,STEEL);box(H,v(0,-.165f,.335f),I0,v(.27f,.080f,.075f),.06f,A);
+  case F_NINJA:{box(H,v(0,.13f,.0f),I0,v(.445f,.060f,.385f),.05f,A);for(int i=0;i<2;i++)cap(H,v(0,.13f,-.38f),v((i?-.10f:.12f)+.05f*S(t+i*.3f),.02f-.16f*i+(a==MOVE?.10f:0),-.68f),.050f,.030f,A);box(H,v(0,.14f,.38f),I0,v(.12f,.055f,.03f),.02f,STEEL);box(H,v(0,-.165f,.335f),I0,v(.27f,.080f,.075f),.06f,A);
     blade(at(B,v(-.10f,-.02f,-.27f),rot(0,0,.65f)),.52f,.040f,STEEL);{int gone=a==ACT&&t>.44f;F K=HR;V p=v(0,.05f,.10f);if(gone){K.p=add(W.p,mv(W.r,v(.30f,.95f+hop*0,.62f+(t-.44f)*1.5f)));K.r=W.r;p=v(0,0,0);}if(!gone||t<.9f){F q=at(K,p,rot(gone?1.2f:0,0,t*(a==ACT?8*PI:0)));cyl(q,v(0,0,0),AZ,.055f,.025f,.01f,INK);for(int i=0;i<4;i++){F z=at(q,v(0,0,0),rot(0,0,i*PI/2));cone(z,v(0,.12f,0),I0,.060f,.004f,.09f,.010f,CYAN);}}}break;}
-  case PHICONG:{box(H,v(0,.19f,.31f),rot(-.35f,0,0),v(.24f,.075f,.050f),.05f,YELLOW);box(H,v(0,.31f,-.06f),I0,v(.055f,.075f,.26f),.05f,RED);
+  case F_PILOT:{box(H,v(0,.19f,.31f),rot(-.35f,0,0),v(.24f,.075f,.050f),.05f,YELLOW);box(H,v(0,.31f,-.06f),I0,v(.055f,.075f,.26f),.05f,RED);
     box(B,v(0,.02f,-.25f),I0,v(.20f,.19f,.10f),.07f,STEEL);for(int i=-1;i<=1;i+=2){F K=at(B,v(i*.17f,.08f,-.28f),rot(.10f,-i*(.12f+.06f*s),i*(-.10f+.10f*s)));box(K,v(i*.34f,.10f,0),rot(0,0,i*.32f),v(.33f,.085f,.028f),.025f,WHITE);box(K,v(i*.56f,.12f,.0f),rot(0,0,i*.32f),v(.13f,.092f,.032f),.025f,RED);box(K,v(i*.26f,-.02f,0),rot(0,0,i*.12f),v(.22f,.055f,.024f),.02f,BLUE);
       cone(B,v(i*.11f,-.19f,-.26f),I0,.085f,.06f,.05f,.02f,INK);flame(B,v(i*.11f,-.24f,-.26f),rot(PI,0,0),a==IDLE?.8f:1.35f,t+(i>0?.1f:0));}break;}
-  case PHAO:{box(H,v(0,.32f,.0f),I0,v(.20f,.055f,.22f),.04f,A);cyl(H,v(.20f,.12f,.36f),AZ,.085f,.05f,.02f,STEEL);cyl(H,v(.20f,.12f,.39f),AZ,.055f,.03f,.02f,RED);
+  case F_CANNON:{box(H,v(0,.32f,.0f),I0,v(.20f,.055f,.22f),.04f,A);cyl(H,v(.20f,.12f,.36f),AZ,.085f,.05f,.02f,STEEL);cyl(H,v(.20f,.12f,.39f),AZ,.055f,.03f,.02f,RED);
     box(B,v(0,.10f,-.27f),I0,v(.25f,.20f,.10f),.06f,STEEL);for(int i=-1;i<=1;i+=2){F K=at(B,v(i*.44f,.36f,-.12f),rot(PI/2-.06f,0,0));cap(B,v(i*.2f,.16f,-.27f),v(i*.44f,.32f,-.15f),.05f,.05f,INK);cyl(K,v(0,.10f,0),I0,.135f,.26f,.05f,NAVY);cyl(K,v(0,.34f,0),I0,.155f,.055f,.03f,A);cyl(K,v(0,.385f,0),I0,.095f,.03f,.01f,INK);cyl(K,v(0,-.10f,0),I0,.145f,.035f,.02f,A);
       int me=(t<.53f)==(i>0);if(a==ACT&&me&&power>.05f){ball(K,v(0,.50f,0),.17f*power,FIRE);ball(K,v(0,.56f,0),.11f*power,LAMP);}else if(a==ACT)ball(K,v(0,.40f,0),.05f,CYAN);}break;}
-  case PHEP:{cyl(H,v(0,.235f,-.01f),rot(-.08f,0,0),.56f,.030f,.025f,A);tor(H,v(0,.275f,-.01f),rot(-.08f,0,0),.31f,.045f,YELLOW);cone(H,v(0,.42f,-.03f),rot(-.12f,0,0),.31f,.14f,.15f,.03f,A);cap(H,v(0,.58f,-.06f),v(.10f+.03f*s,.78f,-.16f),.135f,.05f,A);ball(H,v(.12f+.03f*s,.82f,-.18f),.060f,YELLOW);
+  case F_MAGE:{cyl(H,v(0,.235f,-.01f),rot(-.08f,0,0),.56f,.030f,.025f,A);tor(H,v(0,.275f,-.01f),rot(-.08f,0,0),.31f,.045f,YELLOW);cone(H,v(0,.42f,-.03f),rot(-.12f,0,0),.31f,.14f,.15f,.03f,A);cap(H,v(0,.58f,-.06f),v(.10f+.03f*s,.78f,-.16f),.135f,.05f,A);ball(H,v(.12f+.03f*s,.82f,-.18f),.060f,YELLOW);
     cap(HR,v(0,-.46f,0),v(0,.44f,0),.030f,.034f,CRUST);tor(HR,v(0,.58f,0),rot(PI/2,0,0),.13f,.030f,YELLOW);ball(HR,v(0,.58f,0),.085f+.045f*power,GRAPE);if(power>.1f){for(int k=0;k<6;k++){float w=2*PI*(k/6.f+t);ball(W,v(.80f*cosf(w),.62f+hop+.10f*S(t*2+k*.2f),.80f*sinf(w)),.050f*power,k%2?GRAPE:LAMP);}}break;}
-  case BANG:{for(int i=-2;i<=2;i++)gem(H,v(i*.13f,.33f-.03f*i*i,.06f),rot(-.15f,0,-i*.28f),.26f-.045f*abs(i),ICE);for(int i=-1;i<=1;i+=2)gem(B,v(i*.40f,.30f,0),rot(0,0,-i*.4f),.22f,ICE);for(int i=0;i<2;i++){F K=i?HL:HR;gem(K,v(0,.10f,.06f),rot(.5f,0,0),.18f+.10f*power,ICE);}
+  case F_ICE:{for(int i=-2;i<=2;i++)gem(H,v(i*.13f,.33f-.03f*i*i,.06f),rot(-.15f,0,-i*.28f),.26f-.045f*abs(i),ICE);for(int i=-1;i<=1;i+=2)gem(B,v(i*.40f,.30f,0),rot(0,0,-i*.4f),.22f,ICE);for(int i=0;i<2;i++){F K=i?HL:HR;gem(K,v(0,.10f,.06f),rot(.5f,0,0),.18f+.10f*power,ICE);}
     if(power>.05f)for(int k=0;k<7;k++){float w=-1.35f+k*.45f;gem(W,v(.86f*sinf(w),.10f*power,.72f*cosf(w)),rot(.35f*cosf(w),0,-.45f*sinf(w)),(.24f+.10f*(k%2))*power,ICE);}break;}
-  case LUA:{for(int i=-1;i<=1;i++)flame(H,v(i*.13f,.27f,-.02f),rot(-.35f,0,-i*.40f),1.25f-.30f*abs(i),t+i*.15f);for(int i=0;i<2;i++){F K=i?HL:HR;F g={K.p,W.r};box(g,v(0,0,.03f),I0,v(.135f,.125f,.145f),.07f,RED);box(g,v(0,.0f,.155f),I0,v(.10f,.05f,.035f),.03f,YELLOW);flame(g,v(0,.08f,-.02f),rot(a==ACT?-1.1f:-.2f,0,0),a==ACT?1.25f:.75f,t+i*.2f);}break;}
-  case KHOAN:{ell(H,v(0,.13f,-.02f),v(.50f,.33f,.45f),A);cyl(H,v(0,.13f,.0f),I0,.53f,.030f,.025f,A);cyl(H,v(0,.31f,.37f),rot(PI/2-.4f,0,0),.095f,.05f,.03f,STEEL);ell(H,v(0,.33f,.41f),v(.070f,.070f,.04f),LAMP);
+  case F_FIRE:{for(int i=-1;i<=1;i++)flame(H,v(i*.13f,.27f,-.02f),rot(-.35f,0,-i*.40f),1.25f-.30f*abs(i),t+i*.15f);for(int i=0;i<2;i++){F K=i?HL:HR;F g={K.p,W.r};box(g,v(0,0,.03f),I0,v(.135f,.125f,.145f),.07f,RED);box(g,v(0,.0f,.155f),I0,v(.10f,.05f,.035f),.03f,YELLOW);flame(g,v(0,.08f,-.02f),rot(a==ACT?-1.1f:-.2f,0,0),a==ACT?1.25f:.75f,t+i*.2f);}break;}
+  case F_DRILL:{ell(H,v(0,.13f,-.02f),v(.50f,.33f,.45f),A);cyl(H,v(0,.13f,.0f),I0,.53f,.030f,.025f,A);cyl(H,v(0,.31f,.37f),rot(PI/2-.4f,0,0),.095f,.05f,.03f,STEEL);ell(H,v(0,.33f,.41f),v(.070f,.070f,.04f),LAMP);
     F K={HR.p,mm(W.r,rot(a==ACT?PI/2:PI/2+.35f,0,0))};cyl(K,v(0,.04f,0),I0,.165f,.07f,.03f,INK);cyl(K,v(0,.12f,0),I0,.175f,.035f,.02f,A);cone(K,v(0,.34f,0),I0,.155f,.012f,.20f,.018f,STEEL);for(int i=0;i<15;i++){float u=i/15.f,r=mixf(.170f,.03f,u),q=(a==IDLE?0:2*PI*t*(a==ACT?3:1))+u*2*PI*2.1f;ball(K,v(r*cosf(q),.16f+.36f*u,r*sinf(q)),.034f*(1-.4f*u),YELLOW);}
     if(power>.2f)for(int k=0;k<5;k++){float w=t*7+k*1.3f;ball(W,add(R,v(.16f*sinf(w*2),.10f*cosf(w*3),.62f+.05f*sinf(w))),.030f,k%2?LAMP:FIRE);}break;}
-  case TRONG:{tor(H,v(0,.08f,-.02f),rot(PI/2,0,0),.47f,.045f,A);for(int i=-1;i<=1;i+=2){cyl(H,v(i*.47f,-.01f,-.02f),AX,.165f,.070f,.05f,A);cyl(H,v(i*.53f,-.01f,-.02f),AX,.110f,.030f,.02f,WHITE);}
+  case F_DRUMS:{tor(H,v(0,.08f,-.02f),rot(PI/2,0,0),.47f,.045f,A);for(int i=-1;i<=1;i+=2){cyl(H,v(i*.47f,-.01f,-.02f),AX,.165f,.070f,.05f,A);cyl(H,v(i*.53f,-.01f,-.02f),AX,.110f,.030f,.02f,WHITE);}
     F K=at(B,v(0,-.10f,.44f),rot(.35f,0,0));float th=1+.06f*power;cyl(K,v(0,0,0),I0,.29f*th,.14f,.03f,NAVY);cyl(K,v(0,.13f,0),I0,.30f*th,.030f,.02f,YELLOW);cyl(K,v(0,-.12f,0),I0,.30f*th,.030f,.02f,YELLOW);cyl(K,v(0,.15f,0),I0,.265f*th,.022f,.01f,WHITE);cap(B,v(.26f,.12f,.14f),v(.27f,-.04f,.34f),.022f,.022f,INK);cap(B,v(-.26f,.12f,.14f),v(-.27f,-.04f,.34f),.022f,.022f,INK);
     for(int i=0;i<2;i++){F q=i?HL:HR;cap(q,v(0,-.10f,0),v(0,.30f,0),.020f,.018f,TOAST);ball(q,v(0,.32f,0),.045f,RED);}break;}
-  case RUA:{ell(H,v(0,.25f,-.02f),v(.26f,.10f,.27f),A);ell(B,v(0,.02f,-.24f),v(.42f,.44f,.25f),A);tor(B,v(0,.02f,-.20f),rot(PI/2,0,0),.41f,.055f,T);for(int i=0;i<7;i++){float w=i*PI/3,r=i<6?.23f:0;ellr(B,v(r*sinf(w),.02f+r*cosf(w),i<6?-.42f:-.47f),I0,v(.095f,.095f,.045f),i<6?NAVY:CYAN);}
+  case F_TURTLE:{ell(H,v(0,.25f,-.02f),v(.26f,.10f,.27f),A);ell(B,v(0,.02f,-.24f),v(.42f,.44f,.25f),A);tor(B,v(0,.02f,-.20f),rot(PI/2,0,0),.41f,.055f,T);for(int i=0;i<7;i++){float w=i*PI/3,r=i<6?.23f:0;ellr(B,v(r*sinf(w),.02f+r*cosf(w),i<6?-.42f:-.47f),I0,v(.095f,.095f,.045f),i<6?NAVY:CYAN);}
     for(int i=0;i<2;i++){F K={(i?HL:HR).p,W.r};ell(K,v(0,.02f,.08f),v(.17f,.20f,.055f),A);ell(K,v(0,.02f,.12f),v(.105f,.13f,.035f),T);}if(power>.5f&&t>.22f&&t<.8f)tor(W,v(0,.45f,0),I0,.78f,.022f,BEAM);break;}
-  default:{ // KEN, the herald
+  default:{ // HERALD, the herald
     cap(H,v(0,.30f,.10f),v(0,.44f,-.02f),.050f,.050f,YELLOW);for(int i=0;i<3;i++)cap(H,v(0,.44f,-.02f),v((i-1)*.10f+.02f*s,.72f-.06f*abs(i-1),-.20f-.04f*i),.050f,.055f,RED);
     cap(HR,v(0,-.16f,0),v(0,.34f,0),.026f,.034f,YELLOW);cone(HR,v(0,.42f,0),I0,.04f,.165f,.10f,.015f,YELLOW);cyl(HR,v(0,.525f,0),I0,.150f,.014f,.01f,INK);for(int i=0;i<3;i++)cap(HR,v(0,.02f+.08f*i,0),v(0,.02f+.08f*i,.07f),.020f,.024f,STEEL);
     cap(HL,v(0,-.42f,0),v(0,.78f,0),.026f,.026f,STEEL);ball(HL,v(0,.82f,0),.050f,YELLOW);V p=v(-.02f,.60f,0);for(int i=1;i<=4;i++){V n=v(-.02f-.11f*i,.60f+.025f*S(t*(a==IDLE?1:2)-i*.22f),.05f*S(t*(a==IDLE?1:2)-i*.22f));box(HL,mul(add(p,n),.5f),rot(0,0,0),v(.075f,.135f,.020f),.018f,RED);p=n;}bolt(HL,v(-.24f,.60f,.05f),1.2f,YELLOW);

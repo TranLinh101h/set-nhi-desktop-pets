@@ -1,99 +1,103 @@
-# Sét Nhí và thú cưng
+# Sét Nhí Desktop Pets
 
-Robot chiến binh chibi **Sét Nhí**, một chú **corgi** ú và một con **mèo** ngố sống ngay trên màn hình máy tính của bạn. Chúng tự đi lại, chơi với nhau, giật điện nhau, và giúp bạn làm việc. Nhân vật và hình ảnh đều là thiết kế gốc, vẽ hoàn toàn bằng code.
+A tiny warrior robot called **Sét Nhí** ("Little Lightning"), a chubby **corgi** and a goofy **cat** that live on your desktop. They wander around, play and fight, shock each other, and help you get work done. All characters are original and drawn entirely in code.
 
-![Sét Nhí với 15 dạng biến hình](docs/bien-hinh.gif)
+![Sét Nhí and his 15 transformations](docs/transformations.gif)
 
-## Có gì vui
+## Fun
 
 | | |
 |---|---|
-| ![Đi ngang bị giật điện](docs/giat-dien.gif) | ![Cưỡi corgi](docs/cuoi-corgi.gif) |
-| **Giật điện.** Sét Nhí đi ngang là thú cưng run bắn, toé tia điện. | **Cưỡi corgi.** Chạy vài vòng rồi bị hất xuống. |
-| ![Phép bay](docs/phep-bay.gif) | ![Trống hội](docs/trong-hoi.gif) |
-| **Phép bay.** Pháp Sư nhấc thú cưng lên trời. | **Trống hội.** Cả đám quẩy theo trống. |
+| ![Shock](docs/shock.gif) | ![Corgi ride](docs/corgi-ride.gif) |
+| **Static shock.** Any pet he brushes past gets zapped. | **Corgi ride.** A few laps, then he is thrown off. |
+| ![Levitation](docs/levitation.gif) | ![Concert](docs/concert.gif) |
+| **Levitation.** The mage lifts a pet into the air. | **Concert.** He drums, everybody dances. |
 
-Ngoài ra còn vuốt ve, đuổi robot, mèo vồ robot, và các trò của corgi với mèo: rượt nhau, đấm nhau, rình hù, chạy đua, ngủ chung, chơi bóng.
+There is also petting, chasing the robot, the cat pouncing on him, and what the corgi and the cat do together: chases, boxing, ambushes, races, naps and playing ball.
 
-**Đánh bug.** Thỉnh thoảng có bọ bug bò vào màn hình. Sét Nhí đổi dạng liên tục để diệt nó.
+**Bug hunting.** Now and then a bug crawls onto the screen. Sét Nhí keeps changing form until it is beaten.
 
-![Sét Nhí đánh bug](docs/danh-bug.gif)
+![Fighting a bug](docs/bug-fight.gif)
 
-**Bắn chữ khi xoá.** Nhấn phím xoá, Sét Nhí bắn vào giữa chữ vừa biến mất. Vụ nổ to nhỏ theo cỡ chữ.
+**Shooting deleted text.** Press Delete and he blasts the letter that just vanished. The explosion matches the text size.
 
-![Bắn chữ khi xoá](docs/ban-chu.gif)
+![Shooting deleted text](docs/shooting-text.gif)
 
-## Giúp được gì
+## Useful
 
-- **Nhắc thông báo** khi app hiện số trên icon ở Dock. Bấm vào robot để mở app đó.
-- **Hẹn nhắc việc** và nhắc nghỉ giải lao.
-- **Chế độ tập trung:** robot đứng canh, giữ thông báo tới hết giờ.
-- **Theo dõi server dev:** báo khi server chạy, bị tắt, hoặc hai project giành một cổng.
-- **Thả file vào robot:** ảnh thành bản nhẹ, file khác nén zip, file gốc giữ nguyên.
-- **Cảnh báo** pin yếu, máy nóng, ổ đĩa sắp đầy.
+- **Notification alerts** when an app shows a badge in the Dock. Click the robot to open that app.
+- **Reminders** you set yourself, and regular breaks.
+- **Focus mode:** he stands guard and holds back notifications until the time is up.
+- **Dev server watch:** tells you when a server starts, stops, or shares a port with another project.
+- **Drop files on him:** pictures become lighter copies, everything else a zip. Originals stay untouched.
+- **Warnings** for low battery, a busy processor and a full disk.
 
-![Bảng điều khiển](docs/bang-dieu-khien.png)
+![Control panel](docs/control-panel.png)
 
-Mỗi nhân vật có công tắc riêng, bật tắt tuỳ ý.
+Each character has its own switch. The app's interface is in Vietnamese.
 
-## Cài trên Mac
+## Install on macOS
 
-Cần macOS 13 trở lên và Command Line Tools (`xcode-select --install`).
+Needs macOS 13 or later and the Command Line Tools (`xcode-select --install`).
 
 ```bash
 ./run.sh
 ```
 
-- Bấm icon Sét Nhí trên thanh menu, hoặc bấm chuột phải vào nhân vật, để mở bảng điều khiển.
-- Bấm vào nhân vật để chọc, kéo để xách đi, quăng để ném.
-- Gỡ: bấm **Thoát** trong bảng điều khiển rồi xoá folder này.
+- Click the icon in the menu bar, or right-click a character, to open the control panel.
+- Click a character to poke it, drag to carry it, fling to throw it.
+- To uninstall, choose **Thoát** (Quit) in the control panel and delete this folder.
 
-## Cài trên Windows
+## Install on Windows
 
-Bản Windows 10/11 hiện chỉ có corgi và mèo.
+The Windows 10/11 edition has the corgi and the cat only.
 
-1. Trên Mac, chạy `./tools/pack_windows.sh` để tạo `dist/CorgiCursor-Windows.zip`.
-2. Trên Windows, giải nén toàn bộ rồi bấm đúp `install.bat`. Gỡ bằng `uninstall.bat`.
+1. On a Mac, run `./tools/pack_windows.sh` to create `dist/CorgiCursor-Windows.zip`.
+2. On Windows, extract the whole zip and double-click `install.bat`. Remove it with `uninstall.bat`.
 
-Phiên bản Windows hiện tại (0.4) chưa được biên dịch thử.
+The current Windows version (0.4) has not been compiled and tested yet.
 
-## Quyền riêng tư
+## Privacy
 
-- Mọi thứ chạy trên máy, không gửi gì ra mạng.
-- Chỉ đếm số phím, không đọc nội dung bạn gõ. Không đọc nội dung thông báo.
-- Riêng **bắn chữ khi xoá** cần quyền Trợ năng (System Settings > Privacy & Security > Accessibility). App chỉ phản ứng với phím xoá và hỏi vị trí con trỏ chữ. Các phần khác không cần quyền nào.
-- Sau khi build lại, có thể phải tắt rồi bật lại quyền này. Vì vậy `run.sh` chỉ build khi code thay đổi.
+- Everything runs on your computer. Nothing is sent over the network.
+- Key presses are only counted, never read. Notification contents are never read.
+- Only **shooting deleted text** needs a permission: System Settings > Privacy & Security > Accessibility. The app reacts to the Delete key alone and asks for the position of the caret, not for the text.
+- After a rebuild, macOS may want that permission switched off and on again, so `run.sh` rebuilds only when the code has changed.
 
-### Bắn chuẩn trong VS Code, Cursor
+### Accurate shots in VS Code and Cursor
 
-Các trình soạn code này chỉ cho biết vị trí con trỏ chữ khi bật hỗ trợ trình đọc màn hình, và việc đó làm đổi cách soạn thảo. Vì vậy mặc định Sét Nhí ngắm theo chỗ bạn bấm chuột gần nhất. Muốn bắn đúng từng chữ, thêm dòng này vào `settings.json` của trình soạn code rồi mở lại Sét Nhí:
+These editors reveal the caret only in screen reader mode, which changes how they work. By default he therefore aims at the place you last clicked. For exact shots, add this to the editor's `settings.json` and restart Sét Nhí:
 
 ```json
 "editor.accessibilitySupport": "off"
 ```
 
-## Cấu trúc code
+## Code
 
-| Nơi | Nội dung |
+| Where | What |
 |---|---|
-| `SetNhi/RobotBrain.swift`, `RobotForm.swift` | Hành vi và các dạng của Sét Nhí |
-| `SetNhi/PetBrain.swift`, `PetMind.swift`, `Lines.swift` | Hành vi, nhu cầu, câu thoại của corgi và mèo |
-| `SetNhi/Encounters.swift` | Robot với thú cưng: giật điện và các trò chung |
-| `SetNhi/Duo.swift`, `Ball.swift`, `Foe.swift` | Corgi với mèo, quả bóng, bọ bug |
-| `SetNhi/DeleteWatcher.swift`, `ShotPanel.swift` | Bắn chữ khi xoá |
-| `SetNhi/BadgeWatcher.swift`, `ServerWatcher.swift`, `SystemWatcher.swift`, `Reminders.swift`, `FileHelper.swift` | Các tính năng hỗ trợ công việc |
-| `SetNhi/*Panel.swift`, `FX.swift`, `AppDelegate.swift` | Cửa sổ, hiệu ứng, bảng điều khiển |
-| `windows/` | Bản Windows bằng C# 5 |
-| `tools/*_render.c` | Mô hình 3D của nhân vật, dựng ra sprite |
+| `SetNhi/RobotBrain.swift`, `RobotForm.swift` | Behaviour and forms of the robot |
+| `SetNhi/PetBrain.swift`, `PetMind.swift`, `Lines.swift` | Behaviour, needs and speech of the corgi and the cat |
+| `SetNhi/Encounters.swift` | Robot and pets: shocks and shared games |
+| `SetNhi/Duo.swift`, `Ball.swift`, `Foe.swift` | Corgi and cat, the ball, the bugs |
+| `SetNhi/DeleteWatcher.swift`, `ShotPanel.swift` | Shooting deleted text |
+| `SetNhi/BadgeWatcher.swift`, `ServerWatcher.swift`, `SystemWatcher.swift`, `Reminders.swift`, `FileHelper.swift` | Work helpers |
+| `SetNhi/*Panel.swift`, `FX.swift`, `AppDelegate.swift` | Windows, effects, control panel |
+| `windows/` | Windows edition in C# 5 |
+| `tools/*_render.c` | 3D models of the characters, baked into sprites |
 
-Kiểm tra bằng mô phỏng, không mở cửa sổ nào:
+Simulate hours of behaviour without opening a window:
 
 ```bash
 ./tools/check.sh
 ```
 
-Vẽ lại toàn bộ sprite từ code:
+Bake all sprites again from code:
 
 ```bash
 ./tools/render_all.sh
 ```
+
+## Author
+
+[TranLinh101h](https://github.com/TranLinh101h)

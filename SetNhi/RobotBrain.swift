@@ -13,7 +13,7 @@ final class RobotBrain: Drawable {
     private(set) var lean: CGFloat = 0
     private(set) var turn: CGFloat = 1          // width multiplier while it spins into another form
     private(set) var charge: CGFloat = 0.35     // 0...1, how wildly the lightning crackles
-    private(set) var form = RobotForm.set
+    private(set) var form = RobotForm.spark
     private(set) var anim = RobotAnim.idle
     private(set) var frame = 0
     private(set) var direction = 0              // 0...15, 0 = towards the viewer, 4 = screen-right
@@ -226,7 +226,7 @@ final class RobotBrain: Drawable {
         lift = 0
         handVelocity = .zero
         squashVelocity = 4
-        play(form == .set ? .held : .move)
+        play(form == .spark ? .held : .move)
         direction = 0
         thought = "Đang bị xách đi"
         if Int.random(in: 0..<3) == 0 { say(["Ơ ơ, chân đâu rồi?", "Cẩn thận, hàng dễ vỡ!", "Đi thang máy à?"].randomElement()!) }
@@ -284,8 +284,8 @@ final class RobotBrain: Drawable {
             perch = nil
             isCarrying = true
             thought = "Dùng phép nâng file giúp bạn"
-            if form == .phep { return }
-            transform(to: .phep, then: nil)
+            if form == .mage { return }
+            transform(to: .mage, then: nil)
         case .dragEnded:
             guard isCarrying else { return }
             isCarrying = false
@@ -294,18 +294,18 @@ final class RobotBrain: Drawable {
             say(["File hạ cánh an toàn!", "Thả đúng chỗ ghê"].randomElement()!)
         case .appOpened(let kind, let name):
             switch kind {
-            case .music: suggest(.trong, "\(name) lên nhạc, mình lên trống!")
-            case .game: suggest(.kiem, "Vào \(name) chiến thôi!")
-            case .code: suggest(.khoan, "Khoan bug với \(name)!")
-            case .browser: suggest(.phicong, "Bay một vòng internet!")
-            case .chat: suggest(.cung, "Bắn tin đi nào!")
-            case .art: suggest(.phep, "Phép màu sáng tạo!")
-            case .office: suggest(.khien, "Bạn làm đi, mình canh cho")
+            case .music: suggest(.drums, "\(name) lên nhạc, mình lên trống!")
+            case .game: suggest(.sword, "Vào \(name) chiến thôi!")
+            case .code: suggest(.drill, "Khoan bug với \(name)!")
+            case .browser: suggest(.pilot, "Bay một vòng internet!")
+            case .chat: suggest(.bow, "Bắn tin đi nào!")
+            case .art: suggest(.mage, "Phép màu sáng tạo!")
+            case .office: suggest(.shield, "Bạn làm đi, mình canh cho")
             case .other: break
             }
-        case .scrolledWildly: suggest(.thuong, "Cuộn nhanh thế, đua không?")
-        case .busyMachine: suggest(.lua, "Máy nóng như lửa luôn!", every: 0)
-        case .batteryLow: lowBattery = true; suggest(.rua, "Pin yếu rồi, cắm sạc đi bạn!", every: 0)
+        case .scrolledWildly: suggest(.spear, "Cuộn nhanh thế, đua không?")
+        case .busyMachine: suggest(.fire, "Máy nóng như lửa luôn!", every: 0)
+        case .batteryLow: lowBattery = true; suggest(.turtle, "Pin yếu rồi, cắm sạc đi bạn!", every: 0)
         case .pluggedIn:
             lowBattery = false
             wake()
@@ -313,8 +313,8 @@ final class RobotBrain: Drawable {
             crackle(9)
             squashVelocity = 5
             say("Điện! Ngon quá!")
-        case .wokeUp: suggest(.phicong, "Dậy rồi, cất cánh!", every: 0)
-        case .diskAdded: suggest(.bua, "Ổ đĩa mới hả, để mình đóng cọc")
+        case .wokeUp: suggest(.pilot, "Dậy rồi, cất cánh!", every: 0)
+        case .diskAdded: suggest(.hammer, "Ổ đĩa mới hả, để mình đóng cọc")
         case .unplugged, .diskRemoved, .copied, .appClosed: break
         }
     }
@@ -373,7 +373,7 @@ final class RobotBrain: Drawable {
         announceUntil = now + 16
         thought = news.text == nil ? "Báo tin từ \(news.app)" : "Nhắc bạn một việc"
         charge = 1
-        if form == .ken { hurry() } else { transform(to: .ken, then: .ring) }
+        if form == .herald { hurry() } else { transform(to: .herald, then: .ring) }
     }
 
     /// Runs up to the cursor, unless the user is typing: then it rings from where it is.
@@ -422,10 +422,10 @@ final class RobotBrain: Drawable {
         guard big || now - lastShot >= 0.065 else { return }
         lastShot = now
         leaveScene()
-        let gunners: [RobotForm] = [.phao, .cung, .phep]
+        let gunners: [RobotForm] = [.cannon, .bow, .mage]
         if isFree, announcing == nil, foe == nil {
             if goal != nil { halt(); play(.idle) }
-            if !gunners.contains(form) { formUntil = now + 20; transform(to: .phao, then: nil) }
+            if !gunners.contains(form) { formUntil = now + 20; transform(to: .cannon, then: nil) }
         }
         if !isTransforming, !isHeld { facesLeft = target.x < position.x }
         if gunners.contains(form), !isTransforming, !isHeld, !isThrown, !isStriking, announcing == nil {
@@ -473,7 +473,7 @@ final class RobotBrain: Drawable {
         formUntil = now + 15
         guard won else { thought = "Để sổng mất bug"; return }
         onWin()
-        if isFree, announcing == nil { transform(to: .set, then: .cheer) }
+        if isFree, announcing == nil { transform(to: .spark, then: .cheer) }
     }
 
     /// Runs up to the bug, uses the special move, then comes back as another warrior.
@@ -481,8 +481,8 @@ final class RobotBrain: Drawable {
         thought = "Đang đánh bug"
         if strikes > 0 {
             strikes = 0
-            let fighters = RobotForm.transformations.filter { $0 != .ken && $0 != form }
-            return transform(to: fighters.filter { !recent.contains($0) }.randomElement() ?? .kiem, then: nil)
+            let fighters = RobotForm.transformations.filter { $0 != .herald && $0 != form }
+            return transform(to: fighters.filter { !recent.contains($0) }.randomElement() ?? .sword, then: nil)
         }
         let reach = form.reach * unit, dx = foe.position.x - position.x
         if distance(foe.position) <= reach * 1.12, abs(dx) > 18 * unit {
@@ -517,15 +517,15 @@ final class RobotBrain: Drawable {
     private func pick(excludingBase: Bool = false) -> RobotForm {
         let night = hour >= 21 || hour < 5
         var options: [(form: RobotForm, weight: Double)] = []
-        for candidate in RobotForm.allCases where candidate != form && !(excludingBase && candidate == .set) {
+        for candidate in RobotForm.allCases where candidate != form && !(excludingBase && candidate == .spark) {
             var score = 1.0
             switch candidate {
-            case .set: score = 2.5
-            case .ken: score = 0.3            // kept for news
+            case .spark: score = 2.5
+            case .herald: score = 0.3            // kept for news
             case .ninja: score = night ? 2.4 : ledges.isEmpty ? 0.8 : 1.4
-            case .rua: score = lowBattery ? 4 : 0.8
-            case .phicong, .thuong: score = isTyping || lowBattery ? 0.1 : 1.1
-            case .trong: score = night ? 0.3 : 1
+            case .turtle: score = lowBattery ? 4 : 0.8
+            case .pilot, .spear: score = isTyping || lowBattery ? 0.1 : 1.1
+            case .drums: score = night ? 0.3 : 1
             default: break
             }
             if recent.contains(candidate) { score *= 0.15 }
@@ -536,7 +536,7 @@ final class RobotBrain: Drawable {
             ticket -= option.weight
             if ticket < 0 { return option.form }
         }
-        return .kiem
+        return .sword
     }
 
     private func decide(dt: Double) {
@@ -551,13 +551,13 @@ final class RobotBrain: Drawable {
             }
         }
         if now - lastActivity > 150, !isAsleep, perch == nil {
-            if form == .set { isAsleep = true; play(.sleep); thought = "Ngủ vì bạn đi vắng" } else { transform(to: .set, then: nil) }
+            if form == .spark { isAsleep = true; play(.sleep); thought = "Ngủ vì bạn đi vắng" } else { transform(to: .spark, then: nil) }
             return
         }
         guard !isAsleep else { return }
         if isFocusing {
             // Shield up in the corner, out of the way.
-            if form != .khien { return transform(to: .khien, then: nil) }
+            if form != .shield { return transform(to: .shield, then: nil) }
             guard !atPost, let home = area(near: position) else { thought = "Đang canh cho bạn tập trung"; return }
             atPost = true
             thought = "Vào vị trí canh gác"
@@ -588,7 +588,7 @@ final class RobotBrain: Drawable {
             go(to: CGPoint(x: x, y: max(home.minY, ledge.y - 160 * scale)), speed: pace, then: .climb(ledge.id))
         case 2: thought = "Đứng nạp điện"; crackle(3); charge = 0.8; nextStep = .random(in: 3...6)
         default:
-            thought = form.flies ? "Đang bay lượn" : form == .set ? "Đang đi dạo" : "Đi tuần với bộ giáp \(form.title)"
+            thought = form.flies ? "Đang bay lượn" : form == .spark ? "Đang đi dạo" : "Đi tuần với bộ giáp \(form.title)"
             go(to: anywhere(in: home), speed: pace, then: nil)
         }
     }
@@ -624,12 +624,12 @@ final class RobotBrain: Drawable {
 
     private func act() {
         halt()
-        actAnim = form == .set && Bool.random() ? .dance : .act
+        actAnim = form == .spark && Bool.random() ? .dance : .act
         actLeft = form.actLoops
         play(actAnim)
         clock = 0
         charge = max(charge, 0.7)
-        thought = form == .set ? "Đang quẩy" : "Tung chiêu \(form.title)"
+        thought = form == .spark ? "Đang quẩy" : "Tung chiêu \(form.title)"
     }
 
     private func transform(to next: RobotForm, then: Arrival?) {
@@ -638,7 +638,7 @@ final class RobotBrain: Drawable {
         isTransforming = true
         change = (next, 0, then)
         charge = 1
-        thought = next == .set ? "Trở về dạng gốc" : "Biến hình: \(next.title)"
+        thought = next == .spark ? "Trở về dạng gốc" : "Biến hình: \(next.title)"
         play(.idle)
     }
 
@@ -658,7 +658,7 @@ final class RobotBrain: Drawable {
     private func follow(_ next: Arrival?) {
         switch next {
         case .act: act()
-        case .ring: announcing == nil ? act() : (form == .ken && distance(cursor) > 260 * unit && !isTyping ? hurry() : ring())
+        case .ring: announcing == nil ? act() : (form == .herald && distance(cursor) > 260 * unit && !isTyping ? hurry() : ring())
         case .climb(let id):
             guard let ledge = ledges.first(where: { $0.id == id }), form == .ninja else { return }
             perch = id
@@ -822,7 +822,7 @@ final class RobotBrain: Drawable {
             turn = 1
             lift = 0
             squashVelocity = -5
-            formUntil = max(formUntil, now + (form == .set ? .random(in: 14...28) : .random(in: 28...55)))
+            formUntil = max(formUntil, now + (form == .spark ? .random(in: 14...28) : .random(in: 28...55)))
             nextStep = .random(in: 0.8...2)
             follow(c.then)
         }

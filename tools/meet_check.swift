@@ -33,7 +33,7 @@ enum MeetCheck {
         }
         func sane() {
             for p in [dog, cat] { expect(p.position.x.isFinite && p.position.y.isFinite && p.lift.isFinite && p.frame < p.anim.frames, "pet broken") }
-            expect(robot.position.x.isFinite && robot.frame < robot.anim.frames(robot.form) && (robot.form == .set || [.idle, .move, .act].contains(robot.anim)), "robot broken \(robot.form) \(robot.anim)")
+            expect(robot.position.x.isFinite && robot.frame < robot.anim.frames(robot.form) && (robot.form == .spark || [.idle, .move, .act].contains(robot.anim)), "robot broken \(robot.form) \(robot.anim)")
         }
     }
 
@@ -57,10 +57,10 @@ enum MeetCheck {
             var time = 0.0, highest: CGFloat = 0, rode = false, forms = Set<RobotForm>(), loved = false
             w.run(45) { time += 1 / 60.0; highest = max(highest, w.dog.lift, w.cat.lift); forms.insert(w.robot.form); if w.meet.isRiding, w.robot.position == w.dog.position, w.robot.lift > 20 * scale { rode = true }; if w.dog.anim == .love || w.cat.anim == .love { loved = true }; return w.meet.game == nil }
             expect(w.meet.game == nil && time > 1.5, "\(label) lasted \(time)")
-            if game == .levitate { expect(highest > 80 * scale && forms.contains(.phep), "\(label) did not fly \(highest)") }
+            if game == .levitate { expect(highest > 80 * scale && forms.contains(.mage), "\(label) did not fly \(highest)") }
             if game == .ride { expect(rode, "\(label) nobody rode") }
             if game == .pat { expect(loved, "\(label) no stroking") }
-            if game == .concert { expect(forms.contains(.trong), "\(label) no drums") }
+            if game == .concert { expect(forms.contains(.drums), "\(label) no drums") }
             if game == .pounce { expect(w.meet.shocks == 1 && w.cat.trick == .zapped, "\(label) cat got away") }
             w.meet.isOn = false; w.run(12)
             expect(!w.dog.inScene && !w.cat.inScene && !w.robot.inScene && !w.robot.isInsulated, "\(label) somebody stuck"); expect(w.dog.lift == 0 || w.dog.trick != nil || w.dog.anim == .run, "\(label) hangs in the air")
