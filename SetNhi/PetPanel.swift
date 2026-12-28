@@ -1,0 +1,275 @@
+import AppKit
+
+/// Transparent window that carries the robot, its speech bubble and effects.
+class PetPanel: NSPanel {
+    let touch = TouchView(frame: .zero)
+    private let body = CALayer()
+    private let bubble = SpeechBubble()
+    private var fxLayers: [CALayer] = []
+    private var shown: SpriteCell?
+    private var spriteScale: CGFloat = 1
+    /// Ground line inside the window; the room below holds dust and a flipped bubble.
+    private let groundY: CGFloat = 84
+    var ground: CGFloat { groundY }
+
+    init() {
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 440, height: 300),
+                   styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        ignoresMouseEvents = true
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        level = .screenSaver
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+
+        let view = touch
+        view.wantsLayer = true
+        contentView = view
+        body.minificationFilter = .trilinear
+        body.anchorPoint = CGPoint(x: 0.5, y: RobotSprites.groundFraction)
+        view.layer?.addSublayer(body)
+        bubble.layer.zPosition = 10
+        view.layer?.addSublayer(bubble.layer)
+        setScale(1)
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    // He may walk partly off-screen; do not let AppKit push the window back.
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    func setScale(_ scale: CGFloat) {
+        spriteScale = scale
+        let cell = RobotSprites.cellPoints * scale
+        setContentSize(NSSize(width: max(440, cell * 2.6), height: groundY + cell + 90))
+        withoutAnimation {
+            body.bounds = CGRect(x: 0, y: 0, width: cell, height: cell)
+            body.position = CGPoint(x: frame.width / 2, y: groundY)
+        }
+    }
+
+    /// Draws one tick of the simulation.
+    func render(_ brain: Drawable) {
+        // Snap to device pixels to keep the sprite crisp.
+        let px = backingScaleFactor
+        let feet = CGPoint(x: brain.position.x, y: brain.position.y + brain.lift)
+        let origin = NSPoint(x: ((feet.x - frame.width / 2) * px).rounded() / px, y: ((feet.y - groundY) * px).rounded() / px)
+        withoutAnimation {
+            if origin != frame.origin { setFrameOrigin(origin) }
+            showSprite(brain)
+            showFX(brain.fx)
+            placeBubble(feet: feet)
+        }
+    }
+
+    func image(named name: String) -> CGImage? { RobotSprites.shared.sheet(name) }
+
+    private func showSprite(_ brain: Drawable) {
+        let cell = brain.cell, y = brain.squash, x = brain.turn / y.squareRoot()
+        body.transform = CATransform3DScale(CATransform3DMakeRotation(brain.lean, 0, 0, 1), cell.mirrored ? -x : x, y, 1)
+        if shown == cell { return }
+        if shown?.sheet != cell.sheet { body.contents = image(named: cell.sheet) }
+        let w = 1 / CGFloat(cell.frames), h = 1 / CGFloat(cell.rows)
+        body.contentsRect = CGRect(x: CGFloat(cell.frame) * w, y: 1 - CGFloat(cell.row + 1) * h, width: w, height: h)
+        shown = cell
+    }
+
+    private func showFX(_ fx: FX) {
+        while fxLayers.count < fx.particles.count {
+            let layer = CALayer()
+            layer.contents = RobotSprites.shared.fx
+            layer.minificationFilter = .trilinear
+            contentView?.layer?.addSublayer(layer)
+            fxLayers.append(layer)
+        }
+        let w = 1 / CGFloat(FXKind.allCases.count)
+        for (i, layer) in fxLayers.enumerated() {
+            guard i < fx.particles.count else { layer.isHidden = true; continue }
+            let p = fx.particles[i]
+            layer.isHidden = false
+            layer.contentsRect = CGRect(x: CGFloat(p.kind.rawValue) * w, y: 0, width: w, height: 1)
+            layer.bounds = CGRect(x: 0, y: 0, width: p.drawSize, height: p.drawSize)
+            layer.position = CGPoint(x: p.drawX - frame.minX, y: p.position.y - frame.minY)
+            layer.opacity = Float(p.opacity)
+            layer.transform = CATransform3DMakeRotation(p.angle, 0, 0, 1)
+            layer.zPosition = p.kind == .dust && !p.front ? -1 : 1
+        }
+    }
+
+    /// Clicks pass through to whatever is below, except while the cursor is on the robot.
+    func letThrough(_ passThrough: Bool) {
+        if ignoresMouseEvents != passThrough { ignoresMouseEvents = passThrough }
+    }
+
+    // MARK: Speech
+
+    func hush() { bubble.hide() }
+
+    func say(_ text: String) {
+        bubble.show(text, contentsScale: backingScaleFactor)
+        withoutAnimation { placeBubble(feet: CGPoint(x: frame.midX, y: frame.minY + groundY)) }
+        bubble.pop()
+    }
+
+    /// Above the head, or below the feet when there is no room; always inside the screen horizontally.
+    private func placeBubble(feet: CGPoint) {
+        guard bubble.isVisible else { return }
+        let tip = 86 * spriteScale
+        let area = (NSScreen.screens.first { $0.frame.contains(feet) } ?? screen)?.visibleFrame
+        var shift: CGFloat = 0, below = false
+        if let area {
+            let half = bubble.size.width / 2 + 6
+            shift = max(0, area.minX + half - feet.x) - max(0, feet.x + half - area.maxX)
+            below = feet.y + tip + bubble.size.height + 4 > area.maxY
+        }
+        bubble.place(tip: CGPoint(x: frame.width / 2, y: groundY + (below ? -12 : tip)), shift: shift, below: below)
+    }
+
+    private func withoutAnimation(_ body: () -> Void) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        body()
+        CATransaction.commit()
+    }
+}
+
+/// Turns mouse events on the robot into picking up, dropping, poking and opening the control panel.
+final class TouchView: NSView {
+    var onPickUp: () -> Void = {}
+    var onLetGo: () -> Void = {}
+    var onPoke: () -> Void = {}
+    var onMenu: () -> Void = {}
+    /// Files dropped on the robot. Setting it makes the view accept them.
+    var onDrop: (([URL]) -> Void)? { didSet { if onDrop == nil { unregisterDraggedTypes() } else { registerForDraggedTypes([.fileURL]) } } }
+    private(set) var isPressed = false
+    private var pressedAt = CGPoint.zero
+    private var isDragging = false
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) { onMenu(); return }
+        isPressed = true
+        isDragging = false
+        pressedAt = NSEvent.mouseLocation
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        let p = NSEvent.mouseLocation
+        guard isPressed, !isDragging, hypot(p.x - pressedAt.x, p.y - pressedAt.y) > 4 else { return }
+        isDragging = true
+        onPickUp()
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation { onDrop == nil ? [] : .copy }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { onDrop == nil ? [] : .copy }
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let files = sender.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        guard let onDrop, !files.isEmpty else { return false }
+        onDrop(files)
+        return true
+    }
+
+    override func mouseUp(with event: NSEvent) { finish() }
+    override func rightMouseUp(with event: NSEvent) { onMenu() }
+
+    /// Also called when the button turns out to be up although no mouse-up arrived.
+    func finish() {
+        guard isPressed else { return }
+        isPressed = false
+        if isDragging { isDragging = false; onLetGo() } else { onPoke() }
+    }
+}
+
+/// Comic-style bubble in the same navy-outline-and-pale-rim look as the sprites.
+final class SpeechBubble {
+    let layer = CALayer()                       // origin = tip of the tail
+    private let shape = CAShapeLayer()
+    private let text = CATextLayer()
+    private var expiry: Timer?
+    private(set) var isVisible = false
+    private(set) var size = CGSize.zero         // including the tail
+    private var layout: (shift: CGFloat, below: Bool)?
+
+    private static let tail: CGFloat = 9
+    private static let font: NSFont = {
+        let base = NSFont.systemFont(ofSize: 13, weight: .bold)
+        return base.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: 13) } ?? base
+    }()
+
+    init() {
+        shape.fillColor = NSColor(red: 0.95, green: 0.985, blue: 1, alpha: 1).cgColor
+        shape.strokeColor = NSColor(red: 0.05, green: 0.08, blue: 0.24, alpha: 1).cgColor
+        shape.lineWidth = 2
+        shape.lineJoin = .round
+        shape.shadowColor = NSColor(red: 0.02, green: 0.05, blue: 0.2, alpha: 1).cgColor
+        shape.shadowOpacity = 0.28
+        shape.shadowRadius = 4
+        shape.shadowOffset = CGSize(width: 0, height: -2)
+        text.foregroundColor = NSColor(red: 0.06, green: 0.10, blue: 0.28, alpha: 1).cgColor
+        text.alignmentMode = .center
+        text.isWrapped = true
+        text.font = Self.font
+        text.fontSize = Self.font.pointSize
+        layer.addSublayer(shape)
+        layer.addSublayer(text)
+        layer.opacity = 0
+    }
+
+    func show(_ string: String, contentsScale: CGFloat) {
+        let bounds = (string as NSString).boundingRect(with: NSSize(width: 190, height: 60), options: [.usesLineFragmentOrigin],
+                                                       attributes: [.font: Self.font])
+        size = CGSize(width: max(46, ceil(bounds.width) + 28), height: ceil(bounds.height) + 14 + Self.tail)
+        text.contentsScale = contentsScale
+        text.string = string
+        layout = nil
+        isVisible = true
+        expiry?.invalidate()
+        let timer = Timer(timeInterval: 1.6 + 0.045 * Double(string.count), repeats: false) { [weak self] _ in self?.hide() }
+        RunLoop.main.add(timer, forMode: .common)
+        expiry = timer
+    }
+
+    func place(tip: CGPoint, shift: CGFloat, below: Bool) {
+        layer.position = tip
+        if let layout, layout == (shift, below) { return }
+        layout = (shift, below)
+        let tail = Self.tail, r: CGFloat = 13
+        let body = CGRect(x: -size.width / 2 + shift, y: below ? -size.height : tail, width: size.width, height: size.height - tail)
+        // Keep the tail on the straight part of the edge.
+        let limit = size.width / 2 - r - 7
+        let foot = shift + min(max(-shift, -limit), limit)
+        let path = CGMutablePath()
+        let near = below ? body.maxY : body.minY, far = below ? body.minY : body.maxY
+        path.move(to: CGPoint(x: foot - 7, y: near))
+        path.addLine(to: CGPoint(x: foot - 1, y: 0))
+        path.addLine(to: CGPoint(x: foot + 7, y: near))
+        path.addArc(tangent1End: CGPoint(x: body.maxX, y: near), tangent2End: CGPoint(x: body.maxX, y: far), radius: r)
+        path.addArc(tangent1End: CGPoint(x: body.maxX, y: far), tangent2End: CGPoint(x: body.minX, y: far), radius: r)
+        path.addArc(tangent1End: CGPoint(x: body.minX, y: far), tangent2End: CGPoint(x: body.minX, y: near), radius: r)
+        path.addArc(tangent1End: CGPoint(x: body.minX, y: near), tangent2End: CGPoint(x: foot, y: near), radius: r)
+        path.closeSubpath()
+        shape.path = path
+        shape.shadowPath = path
+        text.frame = body.insetBy(dx: 8, dy: 7).offsetBy(dx: 0, dy: 0.5)
+    }
+
+    func pop() {
+        layer.opacity = 1
+        let spring = CASpringAnimation(keyPath: "transform.scale")
+        spring.fromValue = 0.2
+        spring.toValue = 1
+        spring.stiffness = 420
+        spring.damping = 17
+        spring.duration = spring.settlingDuration
+        layer.add(spring, forKey: "pop")
+    }
+
+    func hide() {
+        isVisible = false
+        layer.opacity = 0
+    }
+}

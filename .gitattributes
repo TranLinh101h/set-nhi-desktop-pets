@@ -1,0 +1,7 @@
+# Windows scripts need their exact line endings.
+*.bat -text
+*.ps1 -text
+*.png binary
+*.gif binary
+*.icns binary
+*.ico binary

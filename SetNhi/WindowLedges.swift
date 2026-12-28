@@ -1,0 +1,47 @@
+import AppKit
+
+/// Finds the top edges of the open windows. Reads only position, size and order, which needs no
+/// permission; titles and contents are never asked for.
+enum WindowLedges {
+    static func current(minimum: CGFloat) -> [Ledge] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
+              let top = NSScreen.screens.first?.frame.maxY else { return [] }
+        let own = ProcessInfo.processInfo.processIdentifier
+        let windows: [(id: Int, frame: CGRect)] = list.compactMap { info in
+            guard info[kCGWindowLayer as String] as? Int == 0, info[kCGWindowOwnerPID as String] as? Int32 != own,
+                  info[kCGWindowAlpha as String] as? Double ?? 1 > 0.1,
+                  let id = info[kCGWindowNumber as String] as? Int,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary,
+                  let r = CGRect(dictionaryRepresentation: bounds), r.width > 180, r.height > 90 else { return nil }
+            // Quartz counts from the top of the main screen, AppKit from its bottom.
+            return (id, CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height))
+        }
+        return Ledge.visible(windows: windows, minimum: minimum)
+    }
+}
+
+/// Top edge of a window a pet can sit on, in the same coordinates as the pets.
+struct Ledge: Equatable {
+    var id: Int
+    var windowX: CGFloat                        // left edge of the window, to notice when it moves
+    var from: CGFloat, to: CGFloat              // visible part of the top edge
+    var y: CGFloat
+
+    /// The uncovered stretch of every top edge. `windows` is ordered front to back, y up.
+    static func visible(windows: [(id: Int, frame: CGRect)], minimum: CGFloat) -> [Ledge] {
+        var result: [Ledge] = []
+        for (i, window) in windows.enumerated() {
+            let y = window.frame.maxY
+            var free = [(window.frame.minX, window.frame.maxX)]
+            for above in windows[..<i] where above.frame.minY < y + 30 && above.frame.maxY > y {
+                free = free.flatMap { a, b -> [(CGFloat, CGFloat)] in
+                    [(a, min(b, above.frame.minX)), (max(a, above.frame.maxX), b)].filter { $0.1 > $0.0 }
+                }
+            }
+            if let best = free.max(by: { $0.1 - $0.0 < $1.1 - $1.0 }), best.1 - best.0 >= minimum {
+                result.append(Ledge(id: window.id, windowX: window.frame.minX, from: best.0, to: best.1, y: y))
+            }
+        }
+        return result
+    }
+}
