@@ -1168,7 +1168,12 @@ final class PetBrain {
         case .zoomies:
             // Two laps of a figure of eight.
             let length: CGFloat = 3.2, phase = min(t / length, 1) * 4 * .pi
-            let next = CGPoint(x: trickOrigin.x + side * sin(phase) * 190 * scale, y: trickOrigin.y + sin(phase * 2) * 62 * scale)
+            var next = CGPoint(x: trickOrigin.x + side * sin(phase) * 190 * scale, y: trickOrigin.y + sin(phase * 2) * 62 * scale)
+            if let home {
+                // Runs along the edge of the screen instead of over it.
+                next.x = min(max(next.x, min(home.minX, trickOrigin.x)), max(home.maxX, trickOrigin.x))
+                next.y = min(max(next.y, min(home.minY, trickOrigin.y)), max(home.maxY, trickOrigin.y))
+            }
             if step > 0 { velocity = CGVector(dx: (next.x - position.x) / step, dy: (next.y - position.y) / step) }
             if hypot(velocity.dx, velocity.dy) > 1 { direction = Self.direction(dx: velocity.dx, dy: velocity.dy) }
             position = next

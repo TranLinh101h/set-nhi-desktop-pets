@@ -64,8 +64,7 @@ enum MeetCheck {
             if game == .pounce { expect(w.meet.shocks == 1 && w.cat.trick == .zapped, "\(label) cat got away") }
             w.meet.isOn = false; w.run(12)
             expect(!w.dog.inScene && !w.cat.inScene && !w.robot.inScene && !w.robot.isInsulated, "\(label) somebody stuck"); expect(w.dog.lift == 0 || w.dog.trick != nil || w.dog.anim == .run, "\(label) hangs in the air")
-            // Zoomies swing 62 points past the start.
-            for (n, p) in [("robot", w.robot.position), ("dog", w.dog.position), ("cat", w.cat.position)] { expect(screen.insetBy(dx: -40, dy: -40 - 62 * scale).contains(p), "\(label) \(n) off screen \(p)") }
+            for (n, p) in [("robot", w.robot.position), ("dog", w.dog.position), ("cat", w.cat.position)] { expect(screen.insetBy(dx: -40, dy: -40).contains(p), "\(label) \(n) off screen \(p)") }
         } } }
         // Interference: picking either one up, news, deleting text, removing a pet
         for game in Encounters.Game.allCases { for what in 0..<5 {
