@@ -37,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let deletes = DeleteWatcher()
     private let servers = ServerWatcher()
     private var shotPanel: ShotPanel?
+    private var lineHeight: CGFloat = 18        // of the text being deleted
     private var focusEnds: Date?
     private var diskCheckAt = Date()
 
@@ -92,16 +93,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         settings.openServer = { port in
             if let url = URL(string: "http://localhost:\(port)") { NSWorkspace.shared.open(url) }
         }
-        deletes.onDelete = { [weak self] point, big in
+        deletes.onDelete = { [weak self] hit in
             guard let self, self.isShowing, self.settings.robot else { return }
-            self.brain.shoot(at: point, big: big)
+            self.lineHeight = hit.lineHeight
+            self.brain.shoot(at: hit.point, big: hit.isBig)
             self.setFast(true)
         }
         brain.onShot = { [weak self] from, to, big in
             guard let self else { return }
             let window = self.shotPanel ?? ShotPanel()
             self.shotPanel = window
-            window.fire(from: from, to: to, big: big, scale: self.settings.scale)
+            window.fire(from: from, to: to, big: big, lineHeight: self.lineHeight)
         }
         servers.onChange = { [weak self] list, events in
             self?.settings.servers = list
@@ -368,7 +370,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if let duo { UserDefaults.standard.set(duo.bond, forKey: "bond") }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { save() }
+    func applicationWillTerminate(_ notification: Notification) {
+        save()
+        deletes.update(wanted: false)
+    }
 
     /// One voice at a time: the robot has the first word, the pets do the hands-on jobs without him.
     private func react(to event: Happening) {

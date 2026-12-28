@@ -27,7 +27,7 @@ final class ShotPanel: NSPanel {
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
-    func fire(from: CGPoint, to: CGPoint, big: Bool, scale: CGFloat) {
+    func fire(from: CGPoint, to: CGPoint, big: Bool, lineHeight: CGFloat) {
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(to) }) ?? NSScreen.main else { return }
         if frame != screen.frame { setFrame(screen.frame, display: false) }
         if !isVisible { orderFrontRegardless() }
@@ -35,7 +35,7 @@ final class ShotPanel: NSPanel {
         let timer = Timer(timeInterval: 1.6, repeats: false) { [weak self] _ in self?.orderOut(nil) }
         RunLoop.main.add(timer, forMode: .common)
         hideTimer = timer
-        draw(from: CGPoint(x: from.x - frame.minX, y: from.y - frame.minY), to: CGPoint(x: to.x - frame.minX, y: to.y - frame.minY), big: big, size: max(0.7, min(scale, 1.3)) * (big ? 1.7 : 1))
+        draw(from: CGPoint(x: from.x - frame.minX, y: from.y - frame.minY), to: CGPoint(x: to.x - frame.minX, y: to.y - frame.minY), big: big, size: max(0.65, min(lineHeight / 20, 1.5)) * (big ? 1.7 : 1)) // fits the text that is hit
     }
 
     func draw(from a: CGPoint, to b: CGPoint, big: Bool, size: CGFloat) {

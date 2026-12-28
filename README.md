@@ -19,7 +19,7 @@ Ngoài ra còn vuốt ve, đuổi robot, mèo vồ robot, và các trò của co
 
 ![Sét Nhí đánh bug](docs/danh-bug.gif)
 
-**Bắn chữ khi xoá.** Nhấn phím xoá, Sét Nhí bắn vào đúng chỗ con trỏ chữ.
+**Bắn chữ khi xoá.** Nhấn phím xoá, Sét Nhí bắn vào giữa chữ vừa biến mất. Vụ nổ to nhỏ theo cỡ chữ.
 
 ![Bắn chữ khi xoá](docs/ban-chu.gif)
 
@@ -63,6 +63,14 @@ Phiên bản Windows hiện tại (0.4) chưa được biên dịch thử.
 - Chỉ đếm số phím, không đọc nội dung bạn gõ. Không đọc nội dung thông báo.
 - Riêng **bắn chữ khi xoá** cần quyền Trợ năng (System Settings > Privacy & Security > Accessibility). App chỉ phản ứng với phím xoá và hỏi vị trí con trỏ chữ. Các phần khác không cần quyền nào.
 - Sau khi build lại, có thể phải tắt rồi bật lại quyền này. Vì vậy `run.sh` chỉ build khi code thay đổi.
+
+### Bắn chuẩn trong VS Code, Cursor
+
+Các trình soạn code này chỉ cho biết vị trí con trỏ chữ khi bật hỗ trợ trình đọc màn hình, và việc đó làm đổi cách soạn thảo. Vì vậy mặc định Sét Nhí ngắm theo chỗ bạn bấm chuột gần nhất. Muốn bắn đúng từng chữ, thêm dòng này vào `settings.json` của trình soạn code rồi mở lại Sét Nhí:
+
+```json
+"editor.accessibilitySupport": "off"
+```
 
 ## Cấu trúc code
 
