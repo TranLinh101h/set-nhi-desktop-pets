@@ -94,7 +94,7 @@ final class Foe: Drawable {
             position.x = min(max(position.x + velocity.dx * step, area.minX), area.maxX)
             velocity.dx *= exp(-step * 4)
             let length = mood == .hurt ? 0.6 : 0.9
-            lift = max(0, sin(CGFloat(min(time / length, 1)) * .pi)) * (mood == .hurt ? 26 : 60) * scale
+            lift = max(0, sin(CGFloat(min(time / length, 1)) * CGFloat.pi)) * (mood == .hurt ? 26 : 60) * scale
             lean = mood == .dying ? CGFloat(time) * 9 : 0
             if mood == .dying { turn = max(0, 1 - CGFloat(max(0, time - 0.45) / 0.45)) }
             if time >= length {
