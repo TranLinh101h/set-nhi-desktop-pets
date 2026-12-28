@@ -188,9 +188,9 @@ struct ControlPanel: View {
     /// Who is on the desktop, one switch each.
     private var cast: some View {
         HStack(spacing: 6) {
-            member("Sét Nhí", RobotSprites.shared.still(.spark), $settings.robot)
-            member("Corgi", SpriteStore.corgi.cell(.sit, row: 1, frame: 0), $settings.corgi)
-            member("Mèo", SpriteStore.cat.cell(.sit, row: 1, frame: 0), $settings.cat)
+            member("Sét Nhí", Stills.of(.spark), $settings.robot)
+            member("Corgi", Stills.portrait(.corgi), $settings.corgi)
+            member("Mèo", Stills.portrait(.cat), $settings.cat)
         }
     }
 
@@ -235,7 +235,7 @@ struct ControlPanel: View {
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) {
                 ForEach(Trick.menu, id: \.self) { trick in
-                    TrickButton(trick: trick, store: .of(settings.chosen), hovered: $hoveredTrick) { settings.perform(trick) }
+                    TrickButton(trick: trick, species: settings.chosen, hovered: $hoveredTrick) { settings.perform(trick) }
                 }
             }
         }
@@ -368,7 +368,7 @@ struct ControlPanel: View {
     private var stage: some View {
         HStack(spacing: 4) {
             Group {
-                if settings.showsPet { TrickPreview(trick: hoveredTrick, store: .of(settings.chosen)) } else { FormPreview(form: hovered ?? settings.form, shows: hovered != nil) }
+                if settings.showsPet { TrickPreview(trick: hoveredTrick, species: settings.chosen) } else { FormPreview(form: hovered ?? settings.form, shows: hovered != nil) }
             }
             .frame(width: 128, height: 128)
             .offset(y: 6)
@@ -512,7 +512,7 @@ private struct FormButton: View {
         let on = hovered == form || isCurrent
         Button(action: action) {
             VStack(spacing: 0) {
-                sprite(RobotSprites.shared.still(form)).frame(width: 56, height: 56)
+                sprite(Stills.of(form)).frame(width: 56, height: 56)
                 Text(form.title).font(.system(size: 10.5, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4)
             }
             .frame(maxWidth: .infinity)
@@ -530,15 +530,15 @@ private struct FormButton: View {
 
 private struct TrickButton: View {
     let trick: Trick
-    let store: SpriteStore
+    let species: Species
     @Binding var hovered: Trick?
     let action: () -> Void
 
     var body: some View {
-        let on = hovered == trick, p = trick.preview
+        let on = hovered == trick
         Button(action: action) {
             VStack(spacing: 0) {
-                sprite(store.cell(p.anim, row: p.row, frame: p.still)).frame(width: 44, height: 44)
+                sprite(Stills.of(trick, species)).frame(width: 44, height: 44)
                 Text(trick.title).font(.system(size: 10.5, weight: .bold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.75).padding(.horizontal, 4)
             }
             .frame(maxWidth: .infinity)
@@ -557,14 +557,31 @@ private struct TrickButton: View {
 /// Plays the hovered trick, or a calm sit.
 private struct TrickPreview: View {
     let trick: Trick?
-    let store: SpriteStore
+    let species: Species
 
     var body: some View {
         let p = trick?.preview ?? (anim: .sit, row: 1, still: 0)
-        TimelineView(.animation(minimumInterval: 1 / p.anim.fps)) { context in
-            sprite(store.cell(p.anim, row: p.row, frame: Int(context.date.timeIntervalSinceReferenceDate * p.anim.fps) % p.anim.frames))
+        RowPlayer(sheet: species.prefix + p.anim.rawValue, row: p.row, fps: p.anim.fps)
+    }
+}
+
+/// Plays one row of a sheet, which is decoded in the background.
+private struct RowPlayer: View {
+    let sheet: String
+    let row: Int
+    let fps: Double
+    @State private var strip: CGImage?
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1 / fps)) { context in
+            let frame = Int(context.date.timeIntervalSinceReferenceDate * fps), count = max(1, (strip?.width ?? 0) / SheetStore.sourceCell)
+            sprite(strip?.cropping(to: CGRect(x: frame % count * SheetStore.sourceCell, y: 0, width: SheetStore.sourceCell, height: SheetStore.sourceCell)))
         }
         .accessibilityHidden(true)
+        .task(id: "\(sheet) \(row)") {
+            let next = await Task.detached(priority: .userInitiated) { [sheet, row] in SheetStore.row(sheet, row) }.value
+            if !Task.isCancelled { strip = next }
+        }
     }
 }
 
@@ -575,10 +592,7 @@ private struct FormPreview: View {
 
     var body: some View {
         let anim: RobotAnim = shows ? .act : .idle
-        TimelineView(.animation(minimumInterval: 1 / anim.fps(form))) { context in
-            sprite(RobotSprites.shared.still(form, anim: anim, frame: Int(context.date.timeIntervalSinceReferenceDate * anim.fps(form)) % anim.frames(form)))
-        }
-        .accessibilityHidden(true)
+        RowPlayer(sheet: "bot_\(form.rawValue)_\(anim.rawValue)", row: 0, fps: anim.fps(form))
     }
 }
 

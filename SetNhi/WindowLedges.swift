@@ -3,9 +3,9 @@ import AppKit
 /// Finds the top edges of the open windows. Reads only position, size and order, which needs no
 /// permission; titles and contents are never asked for.
 enum WindowLedges {
-    static func current(minimum: CGFloat) -> [Ledge] {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]],
-              let top = NSScreen.screens.first?.frame.maxY else { return [] }
+    /// Takes some milliseconds with many windows open, so call it off the main thread. `top`: upper edge of the main screen.
+    static func current(minimum: CGFloat, top: CGFloat) -> [Ledge] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
         let own = ProcessInfo.processInfo.processIdentifier
         let windows: [(id: Int, frame: CGRect)] = list.compactMap { info in
             guard info[kCGWindowLayer as String] as? Int == 0, info[kCGWindowOwnerPID as String] as? Int32 != own,

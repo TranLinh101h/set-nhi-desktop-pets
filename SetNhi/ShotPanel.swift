@@ -145,7 +145,7 @@ final class ShotPanel: NSPanel {
 
     private func bang(at p: CGPoint, size: CGFloat) {
         let icon = CALayer(), w = 1 / CGFloat(FXKind.allCases.count)
-        icon.contents = RobotSprites.shared.fx
+        icon.contents = Stills.fx
         icon.contentsRect = CGRect(x: CGFloat(FXKind.bang.rawValue) * w, y: 0, width: w, height: 1)
         icon.bounds = CGRect(x: 0, y: 0, width: 54 * size, height: 54 * size)
         icon.position = p

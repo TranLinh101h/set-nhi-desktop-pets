@@ -82,6 +82,8 @@ final class RobotPanel: PetPanel {
         CATransaction.commit()
         if brain.isTransforming, !flashed { ripple(at: middle, scale: brain.scale) }
         flashed = brain.isTransforming
+        // The next form is known a moment before it shows.
+        if let next = brain.upcoming { for anim in ["idle", "act", "move"] { SheetStore.shared.prepare("bot_\(next.rawValue)_\(anim)") } }
     }
 
     private func ripple(at middle: CGPoint, scale: CGFloat) {
@@ -134,39 +136,4 @@ final class FoePanel: PetPanel {
     }
 
     func updateTouch(_ foe: Foe, mouse: CGPoint, buttons: Int) { letThrough(!(touch.isPressed || (buttons == 0 && foe.isTouching(mouse)))) }
-}
-
-/// Sheets of the robot, loaded when a form is first needed.
-final class RobotSprites {
-    static let shared = RobotSprites()
-    private let cache = NSCache<NSString, CGImage>()
-    static let cellPoints: CGFloat = 120
-    /// Height of the ground line inside a cell, as a fraction from the bottom.
-    static let groundFraction: CGFloat = 0.20
-    private(set) lazy var fx: CGImage? = Self.load("fx")
-    private init() { cache.totalCostLimit = 45 * 1024 * 1024 }
-
-    func sheet(_ name: String) -> CGImage? {
-        if let image = cache.object(forKey: name as NSString) { return image }
-        guard let image = Self.load(name) else { return nil }
-        cache.setObject(image, forKey: name as NSString, cost: image.bytesPerRow * image.height)
-        return image
-    }
-
-    private static func load(_ name: String) -> CGImage? {
-        let options = [kCGImageSourceShouldCacheImmediately: true] as CFDictionary
-        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, options) else {
-            NSLog("SetNhi: missing sprite sheet \(name).png")
-            return nil
-        }
-        return image
-    }
-
-    func still(_ form: RobotForm, anim: RobotAnim = .idle, frame: Int = 0) -> CGImage? {
-        guard let sheet = sheet("bot_\(form.rawValue)_\(anim.rawValue)") else { return nil }
-        let w = sheet.width / anim.frames(form)
-        return sheet.cropping(to: CGRect(x: frame % anim.frames(form) * w, y: 0, width: w, height: sheet.height / anim.rows))
-    }
 }

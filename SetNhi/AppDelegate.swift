@@ -29,6 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var displayLink: AnyObject?         // CADisplayLink, macOS 14+
     private var lastTick = CACurrentMediaTime()
     private var ledgesAt = 0.0
+    private var isFindingLedges = false
+    private let ledgeQueue = DispatchQueue(label: "ledges", qos: .userInteractive)
     private var hourAt = 0.0
     private var foePanel: FoePanel?
     private let reminders = Reminders(defaults: .standard)
@@ -287,6 +289,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     @objc private func updateAreas() {
         let areas = NSScreen.screens.map(\.visibleFrame)
+        SheetStore.shared.fit(points: PetPanel.cellPoints * settings.scale, backing: NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
         brain.areas = areas
         pets.forEach { $0.brain.areas = areas }
         playtime?.ball.areas = areas
@@ -429,6 +432,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func applySettings() {
         brain.autoForms = settings.autoForms
         brain.autoFoes = settings.foes
+        SheetStore.shared.fit(points: PetPanel.cellPoints * settings.scale, backing: NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
+        SheetStore.shared.keep(Set((settings.robot ? ["bot_spark_idle", "bot_spark_move"] : []) + [Species.corgi, .cat].filter { $0 == .cat ? settings.cat : settings.corgi }
+            .flatMap { species in (settings.scale <= 0.5 ? ["idle", "walk", "run", "sit", "shock"] : ["idle", "walk"]).map { species.prefix + $0 } })) // big sheets are loaded when needed
         castChanged()
         playtime?.ball.scale = settings.scale
         for pet in pets {
@@ -505,9 +511,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         watcher.poll(now: now)
         if now >= ledgesAt {
             ledgesAt = now + (brain.perch == nil && pets.allSatisfy { $0.brain.perch == nil } ? 0.8 : 0.05)
-            let ledges = WindowLedges.current(minimum: 130 * settings.scale)
-            if brain.ledges != ledges { brain.ledges = ledges }
-            for pet in pets where pet.brain.ledges != ledges { pet.brain.ledges = ledges }
+            findLedges()
         }
         if now >= hourAt {
             hourAt = now + 60
@@ -515,6 +519,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             pets.forEach { $0.brain.mind.hour = brain.hour }
             save()
         }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
         let raw = now - lastTick, dt = min(raw, 0.1), robot = settings.robot
         duo?.tick(dt: dt)
         playtime?.tick(dt: dt, cursor: mouse)
@@ -556,6 +563,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         setFast((robot && brain.isLively) || ballRolls || pets.contains { $0.brain.isLively })
     }
 
+    private func findLedges() {
+        guard !isFindingLedges, let top = NSScreen.screens.first?.frame.maxY else { return }
+        isFindingLedges = true
+        let minimum = 130 * settings.scale
+        ledgeQueue.async { [weak self] in
+            let ledges = WindowLedges.current(minimum: minimum, top: top)
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.isFindingLedges = false
+                    if self.brain.ledges != ledges { self.brain.ledges = ledges }
+                    for pet in self.pets where pet.brain.ledges != ledges { pet.brain.ledges = ledges }
+                }
+            }
+        }
+    }
+
     /// Whoever stands lower on the screen is closer to the viewer.
     private func stack() {
         guard isShowing else { return }
@@ -576,7 +600,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func setUpStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = statusItem.button else { return }
-        if let cell = RobotSprites.shared.still(.spark),
+        if let cell = Stills.of(.spark),
            let face = cell.cropping(to: CGRect(x: cell.width * 27 / 100, y: cell.height * 18 / 100, width: cell.width * 46 / 100, height: cell.height * 46 / 100)) {
             button.image = NSImage(cgImage: face, size: NSSize(width: 21, height: 21))
         } else {
@@ -600,7 +624,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     // Drop the SwiftUI tree so its animated preview costs nothing while closed.
-    func popoverDidClose(_ notification: Notification) { popover.contentViewController = nil }
+    func popoverDidClose(_ notification: Notification) {
+        popover.contentViewController = nil
+        Stills.forget()
+    }
 
     private func setLoginItem(_ on: Bool) {
         do {
@@ -640,6 +667,6 @@ final class Pet {
     init(_ species: Species) {
         self.species = species
         brain = PetBrain(position: .zero, species: species)
-        panel = AnimalPanel(store: .of(species))
+        panel = AnimalPanel(species: species)
     }
 }

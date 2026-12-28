@@ -2,21 +2,21 @@ import AppKit
 
 /// Window of the corgi or the cat: also shows what it carries, and lightning while it is being shocked.
 final class AnimalPanel: PetPanel {
-    private let store: SpriteStore
+    private let species: Species
     private let prop = CALayer()
     private let lightning = Lightning(arcs: 4)
 
-    init(store: SpriteStore) {
-        self.store = store
+    init(species: Species) {
+        self.species = species
         super.init()
-        prop.contents = RobotSprites.shared.fx
-        prop.minificationFilter = .trilinear
+        prop.contents = Stills.fx
+        prop.minificationFilter = .linear
         prop.isHidden = true
         contentView?.layer?.addSublayer(prop)
         if let layer = contentView?.layer { lightning.add(to: layer) }
     }
 
-    override func image(named name: String) -> CGImage? { Anim(rawValue: name).flatMap(store.sheet) }
+    override var sheetPrefix: String { species.prefix }
 
     func render(_ brain: PetBrain, now: Double) {
         super.render(brain)
@@ -66,9 +66,9 @@ final class BallPanel: NSPanel {
         contentView = touch
         shadow.fillColor = NSColor(red: 0.12, green: 0.08, blue: 0.10, alpha: 1).cgColor
         let w = 1 / CGFloat(FXKind.allCases.count)
-        image.contents = RobotSprites.shared.fx
+        image.contents = Stills.fx
         image.contentsRect = CGRect(x: CGFloat(FXKind.ball.rawValue) * w, y: 0, width: w, height: 1)
-        image.minificationFilter = .trilinear
+        image.minificationFilter = .linear
         touch.layer?.addSublayer(shadow)
         touch.layer?.addSublayer(image)
     }

@@ -266,6 +266,7 @@ static void render(float th,unsigned char*out){
 static void cell(unsigned char*out,int W,int cx,int cy_,int dir){static unsigned char c[CELL*CELL*4];render(dir*PI/8,c);for(int y=0;y<CELL;y++)memcpy(out+((cy_*CELL+y)*W+cx*CELL)*4,c+y*CELL*4,CELL*4);}
 int main(int c,char**a){list();
   if(c<3){for(int i=0;i<ns;i++)puts(sheets[i].name);return 0;}
+  if(!strcmp(a[1],"thumbs")){int W=NF*CELL;unsigned char*o=calloc(W*CELL,4);for(int f=0;f<NF;f++){build(f,IDLE,0,8);cell(o,W,f,0,1);}write_png(a[2],o,W,CELL);return 0;} // stills for the control panel
   if(!strcmp(a[1],"icon")){ // the app icon: build with -DCELL=1024 -DSS=2 -DSPAN=2.35f
     unsigned char*o=calloc(CELL*CELL,4);build(0,IDLE,0,12);cell(o,CELL,0,0,1);float m=CELL*.09f,h=CELL/2.f-m,k=h*.45f;
     for(int y=0;y<CELL;y++)for(int x=0;x<CELL;x++){int i=y*CELL+x;float dx=fmaxf(fabsf(x+.5f-CELL/2.f)-h+k,0),dy=fmaxf(fabsf(y+.5f-CELL/2.f)-h+k,0),in=cl(k-len2(dx,dy)+.5f,0,1),u=(float)y/CELL,al=o[i*4+3]/255.f;

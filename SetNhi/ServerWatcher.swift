@@ -20,8 +20,8 @@ final class ServerWatcher {
 
     func start() {
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 8, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
-        timer.tolerance = 1
+        let timer = Timer(timeInterval: 12, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+        timer.tolerance = 2
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
         look()

@@ -83,6 +83,7 @@ These editors reveal the caret only in screen reader mode, which changes how the
 | `SetNhi/DeleteWatcher.swift`, `ShotPanel.swift` | Shooting deleted text |
 | `SetNhi/BadgeWatcher.swift`, `ServerWatcher.swift`, `SystemWatcher.swift`, `Reminders.swift`, `FileHelper.swift` | Work helpers |
 | `SetNhi/*Panel.swift`, `FX.swift`, `AppDelegate.swift` | Windows, effects, control panel |
+| `SetNhi/SheetStore.swift` | Sprite sheets, decoded and shrunk in the background |
 | `windows/` | Windows edition in C# 5 |
 | `tools/*_render.c` | 3D models of the characters, baked into sprites |
 

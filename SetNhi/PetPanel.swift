@@ -3,6 +3,9 @@ import AppKit
 /// Transparent window that carries the robot, its speech bubble and effects.
 class PetPanel: NSPanel {
     let touch = TouchView(frame: .zero)
+    static let cellPoints: CGFloat = 120
+    /// Height of the ground line inside a cell, as a fraction from the bottom.
+    static let groundFraction: CGFloat = 0.20
     private let body = CALayer()
     private let bubble = SpeechBubble()
     private var fxLayers: [CALayer] = []
@@ -28,8 +31,8 @@ class PetPanel: NSPanel {
         let view = touch
         view.wantsLayer = true
         contentView = view
-        body.minificationFilter = .trilinear
-        body.anchorPoint = CGPoint(x: 0.5, y: RobotSprites.groundFraction)
+        body.minificationFilter = .linear
+        body.anchorPoint = CGPoint(x: 0.5, y: Self.groundFraction)
         view.layer?.addSublayer(body)
         bubble.layer.zPosition = 10
         view.layer?.addSublayer(bubble.layer)
@@ -42,8 +45,9 @@ class PetPanel: NSPanel {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 
     func setScale(_ scale: CGFloat) {
+        shown = nil                             // the sheets come in a new size
         spriteScale = scale
-        let cell = RobotSprites.cellPoints * scale
+        let cell = Self.cellPoints * scale
         setContentSize(NSSize(width: max(440, cell * 2.6), height: groundY + cell + 90))
         withoutAnimation {
             body.bounds = CGRect(x: 0, y: 0, width: cell, height: cell)
@@ -65,13 +69,20 @@ class PetPanel: NSPanel {
         }
     }
 
-    func image(named name: String) -> CGImage? { RobotSprites.shared.sheet(name) }
+    /// Beginning of the names of this character's sheets.
+    var sheetPrefix: String { "" }
 
     private func showSprite(_ brain: Drawable) {
         let cell = brain.cell, y = brain.squash, x = brain.turn / y.squareRoot()
-        body.transform = CATransform3DScale(CATransform3DMakeRotation(brain.lean, 0, 0, 1), cell.mirrored ? -x : x, y, 1)
-        if shown == cell { return }
-        if shown?.sheet != cell.sheet { body.contents = image(named: cell.sheet) }
+        let ready = shown?.sheet == cell.sheet || SheetStore.shared.sheet(sheetPrefix + cell.sheet) != nil
+        let mirrored = ready ? cell.mirrored : shown?.mirrored ?? cell.mirrored
+        body.transform = CATransform3DScale(CATransform3DMakeRotation(brain.lean, 0, 0, 1), mirrored ? -x : x, y, 1)
+        if shown == cell || !ready { return }
+        if shown?.sheet != cell.sheet || body.contents == nil {
+            // Not decoded yet: the last picture stays for a frame or two.
+            guard let image = SheetStore.shared.sheet(sheetPrefix + cell.sheet) else { return }
+            body.contents = image
+        }
         let w = 1 / CGFloat(cell.frames), h = 1 / CGFloat(cell.rows)
         body.contentsRect = CGRect(x: CGFloat(cell.frame) * w, y: 1 - CGFloat(cell.row + 1) * h, width: w, height: h)
         shown = cell
@@ -80,8 +91,8 @@ class PetPanel: NSPanel {
     private func showFX(_ fx: FX) {
         while fxLayers.count < fx.particles.count {
             let layer = CALayer()
-            layer.contents = RobotSprites.shared.fx
-            layer.minificationFilter = .trilinear
+            layer.contents = Stills.fx
+            layer.minificationFilter = .linear
             contentView?.layer?.addSublayer(layer)
             fxLayers.append(layer)
         }

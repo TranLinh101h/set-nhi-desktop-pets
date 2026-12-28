@@ -55,6 +55,8 @@ final class RobotBrain: Drawable {
     private var shots = 0                       // in one go
 
     private(set) var isTransforming = false
+    /// The form he is about to take.
+    var upcoming: RobotForm? { change?.to }
     private(set) var announcing: News?
     private(set) var isAsleep = false
 

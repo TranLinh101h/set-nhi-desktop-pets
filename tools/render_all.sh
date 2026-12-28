@@ -13,6 +13,8 @@ for part in robot pets fx; do "${CC[@]}" -O3 -march=native -ffast-math ${part}_r
 "$TMP/fx" "$OUT/fx.png"
 "$TMP/pets" thumbs ../windows/thumbs.png
 "$TMP/pets" cat_thumbs ../windows/cat_thumbs.png
+cp ../windows/thumbs.png ../windows/cat_thumbs.png "$OUT/"
+"$TMP/robot" thumbs "$OUT/bot_thumbs.png"
 CORES=$(getconf _NPROCESSORS_ONLN)
 "$TMP/pets" | xargs -P "$CORES" -I{} "$TMP/pets" {} "$OUT/{}.png"
 "$TMP/robot" | xargs -P "$CORES" -I{} "$TMP/robot" {} "$OUT/bot_{}.png"
