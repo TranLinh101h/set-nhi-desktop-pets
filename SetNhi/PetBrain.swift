@@ -535,7 +535,7 @@ final class PetBrain {
     }
 
     /// Hurries to the cursor.
-    func come(running: Bool, _ words: [String], then trick: Trick) {
+    func come(running: Bool, _ words: [String], then next: Trick) {
         guard canGreet, !inScene, let home else { return }
         if trick != nil { endTrick() }
         halt()
@@ -544,7 +544,7 @@ final class PetBrain {
         mind.think("Chạy tới chỗ sếp")
         let unit = max(scale, 0.7), side: CGFloat = position.x < cursor.x ? -1 : 1
         let beside = CGPoint(x: min(max(cursor.x + side * 80 * unit, home.minX), home.maxX), y: min(max(cursor.y - 50 * unit, home.minY), home.maxY))
-        begin((words.isEmpty ? [] : [.say(words)]) + [.go(beside, speed: (running ? 760 : 260) * unit, gait: .normal), .pass(trick, "Tìm thấy con trỏ rồi", 2)])
+        begin((words.isEmpty ? [] : [.say(words)]) + [.go(beside, speed: (running ? 760 : 260) * unit, gait: .normal), .pass(next, "Tìm thấy con trỏ rồi", 2)])
     }
 
     /// Caught in the act: a start, and then the most innocent face.

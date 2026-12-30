@@ -38,8 +38,8 @@ final class Senses: NSObject {
         isInCall = callSince.map { now - $0 > 3 && now - $0 < 4 * 3_600 } ?? false
     }
 
-    private static func read<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ empty: T) -> T? {
-        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+    private static func ask<T>(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector, _ empty: T) -> T? {
+        var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
         var value = empty, size = UInt32(MemoryLayout<T>.size)
         return withUnsafeMutablePointer(to: &value) { AudioObjectGetPropertyData(object, &address, 0, nil, &size, $0) } == noErr ? value : nil
     }
@@ -55,15 +55,16 @@ final class Senses: NSObject {
             var processes = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
             guard AudioObjectGetPropertyData(system, &address, 0, nil, &size, &processes) == noErr else { return false }
             return processes.contains { process in
-                guard read(process, kAudioProcessPropertyIsRunningInput, UInt32(0)) == 1 else { return false }
-                let id = (read(process, kAudioProcessPropertyBundleID, "" as CFString) as String? ?? "").lowercased()
+                guard ask(process, kAudioProcessPropertyIsRunningInput, UInt32(0)) == 1 else { return false }
+                let name = ask(process, kAudioProcessPropertyBundleID, Unmanaged<CFString>?.none).flatMap { $0 }?.takeRetainedValue()
+                let id = ((name as String?) ?? "").lowercased()
                 return !["corespeech", "siri", "assistant", "dictation", "speech", "soundanalysis"].contains { id.contains($0) }
             }
         }
-        guard let device = read(system, kAudioHardwarePropertyDefaultInputDevice, AudioObjectID(0)), device != 0 else { return false }
+        guard let device = ask(system, kAudioHardwarePropertyDefaultInputDevice, AudioObjectID(0)), device != 0 else { return false }
         // A headset that is one device for both directions also runs while music plays.
         var streams = AudioObjectPropertyAddress(mSelector: kAudioDevicePropertyStreams, mScope: kAudioDevicePropertyScopeOutput, mElement: kAudioObjectPropertyElementMain), size = UInt32(0)
         guard AudioObjectGetPropertyDataSize(device, &streams, 0, nil, &size) == noErr, size == 0 else { return false }
-        return read(device, kAudioDevicePropertyDeviceIsRunningSomewhere, UInt32(0)) == 1
+        return ask(device, kAudioDevicePropertyDeviceIsRunningSomewhere, UInt32(0)) == 1
     }
 }

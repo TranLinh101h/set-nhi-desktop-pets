@@ -144,6 +144,8 @@ enum FieldFinder {
         AXUIElementSetMessagingTimeout(system, 0.12)
         guard let focused = Caret.value(system, kAXFocusedUIElementAttribute), CFGetTypeID(focused) == AXUIElementGetTypeID() else { return .unknown }
         let element = focused as! AXUIElement
+        // A page or a window as a whole is not a field, even if text can be selected in it.
+        if ["AXWebArea", "AXWindow", "AXScrollArea"].contains(Caret.value(element, kAXRoleAttribute) as? String ?? "") { return .notText }
         switch Caret.locate(element, on: desk) {
         case .notText: return .notText
         case .unknown: return .unknown
@@ -162,19 +164,24 @@ enum FieldFinder {
     private static func surroundings(of element: AXUIElement, on desk: Caret.Desk) -> CGRect? {
         guard var frame = Caret.frame(element), frame.width > 4, frame.height > 4 else { return nil }
         let inner = frame
-        var next = element
+        var next = element, isNative = false
         for _ in 0..<7 {
             guard let up = Caret.value(next, kAXParentAttribute), CFGetTypeID(up) == AXUIElementGetTypeID() else { break }
             next = up as! AXUIElement
             guard let outer = Caret.frame(next), outer.width > 4, outer.height > 4 else { continue }
             if Caret.value(next, kAXRoleAttribute) as? String == "AXScrollArea" {
                 // A long text is only visible in part.
+                isNative = true
                 let seen = frame.intersection(outer)
                 if !seen.isNull, seen.height > 8 { frame = seen }
                 continue
             }
             guard outer.insetBy(dx: -2, dy: -2).contains(frame), outer.width <= inner.width + 240, outer.height <= min(inner.height, frame.height) + 130, outer.height < 380 else { continue }
             frame = outer
+        }
+        // Web pages keep quiet about the box they draw around a message, with its row of buttons below.
+        if frame == inner, !isNative, inner.height < 260, inner.width > 220, Caret.value(element, kAXRoleAttribute) as? String == "AXTextArea" {
+            frame = CGRect(x: inner.minX - 10, y: inner.minY - 8, width: inner.width + 20, height: inner.height + 58)
         }
         return Caret.onDesk(frame.insetBy(dx: -8, dy: -8), desk)
     }
