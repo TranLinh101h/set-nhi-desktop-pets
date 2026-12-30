@@ -146,7 +146,7 @@ final class Wits {
         if weekday == 2, hour < 11, isNew("monday") { return (.monday, "monday") }
         if weekday == 6, hour >= 15.5, hour < 19, isNew("friday") { return (.friday, "friday") }
         if weekday == 1 || weekday == 7, hour < 19, worked > 900, isNew("weekend") { return (.weekend, "weekend") }
-        if isNew("tet"), let days = Self.daysToTet(from: date), days <= 15 || days % 5 == 0 || days == 38 { return (.tet(days), "tet") }
+        if isNew("tet"), let days = Self.daysToTet(from: date), days <= 15 || days % 5 == 0 { return (.tet(days), "tet") }
         return nil
     }
 
