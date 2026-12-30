@@ -156,11 +156,16 @@ enum ClearCheck {
             if round == 0 { expect(w.said.contains { $0.hasPrefix("P:") }, "\(label): goes without a word") }
         } } }
         // Dropped on the field by hand
-        for scale in scales {
-            let w = World(scale: scale), field = layouts[0].1; w.clear(field); w.run(3)
+        for scale in scales { for _ in 0..<12 {
+            let w = World(scale: scale), field = layouts[0].1; w.clear(field); w.run(3); expect(w.longest < 0.05, "before the drop x\(scale): \(w.culprit) \(w.longest)")
             w.dog.pickUp(); for i in 0..<30 { w.cursor = CGPoint(x: 400 + CGFloat(i) * 10, y: 100); w.run(1 / 30.0) }
-            w.run(1); w.dog.letGo(); w.grace = 1.6; w.run(6); expect(w.longest < 0.05, "dropped x\(scale): \(w.culprit) \(w.longest)")
-        }
+            var way: [String] = [], n = 0
+            w.run(1); w.dog.letGo(); w.grace = 1.6; w.run(6) {
+                n += 1; if n % 6 == 0, way.count < 40 { way.append("\(w.dog.anim)\(w.dog.isDodging ? "!" : "") \(Int(w.dog.position.x)),\(Int(w.dog.position.y))") }
+                return false
+            }
+            expect(w.longest < 0.05, "dropped x\(scale): \(w.culprit) \(w.longest), the way: \(way.joined(separator: " > "))")
+        } }
         // Goes on sleeping next to the field
         var slept = 0
         for _ in 0..<10 {

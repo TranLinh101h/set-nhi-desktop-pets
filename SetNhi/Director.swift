@@ -40,6 +40,7 @@ final class Director {
     private var quietly = false
     private var now = 0.0
     private var yawnIn: Double?, yawnReady = 20.0
+    private weak var yawner: PetBrain?
     private var gladIn: (wait: Double, away: Double)?
 
     init(encounters: Encounters, battle: Battle, party: Party) {
@@ -78,6 +79,10 @@ final class Director {
             if quietly { clear() }
             pets.forEach { $0.isQuiet = quietly }
             pause = max(pause, 6)
+        }
+        // He stands guard as he does when the user concentrates.
+        if encounters.robot.isFocusing != quietly {
+            encounters.robot.isFocusing = quietly
         }
         for pet in pets { pet.neighbours = pets.filter { $0 !== pet }.map(\.position) }
         checkIn -= dt
@@ -283,10 +288,11 @@ final class Director {
             yawnIn = left - dt
             guard left - dt <= 0 else { return }
             yawnIn = nil
-            guard let next = pets.first(where: { $0.canPlay && $0.trick != .yawn }) else { return }
+            guard let next = pets.first(where: { $0 !== yawner && $0.canPlay }) else { return }
             next.run(.yawn)
             if Int.random(in: 0..<3) == 0 { next.speak(["Tại nó ngáp trước... oáp...", "Lây rồi... oáp..."]) }
-        } else if now > yawnReady, pets.count > 1, pets.contains(where: { $0.trick == .yawn }) {
+        } else if now > yawnReady, pets.count > 1, let first = pets.first(where: { $0.trick == .yawn }) {
+            yawner = first
             yawnReady = now + 100
             yawnIn = .random(in: 1.3...2.4)
         }

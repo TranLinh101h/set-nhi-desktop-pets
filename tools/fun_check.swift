@@ -141,9 +141,9 @@ enum FunCheck {
         }
         expect(wild > 12 && caught > 8, "mischief \(wild), caught \(caught) of 20")
         // Yawning is catching
-        var yawns = 0
-        for _ in 0..<20 { let y = World(); y.run(22, rate: 30, directed: true); y.director.clear(); y.run(1, directed: true); guard y.cat.canPlay, y.dog.canPlay else { continue }; y.dog.run(.yawn); y.run(4, directed: true) { y.cat.trick == .yawn }; if y.cat.trick == .yawn { yawns += 1 } }
-        expect(yawns > 8, "only \(yawns) of 20 yawn as well")
+        var yawns = 0, tries = 0
+        for _ in 0..<60 where tries < 20 { let y = World(); y.run(22, rate: 30, directed: true); y.director.clear(); y.run(1, directed: true); guard y.cat.canPlay, y.dog.canPlay, y.director.presence.state != .away else { continue }; tries += 1; y.dog.run(.yawn); y.run(4, directed: true) { y.cat.trick == .yawn }; if y.cat.trick == .yawn { yawns += 1 } }
+        expect(tries == 20 && yawns > 8, "only \(yawns) of \(tries) yawn as well")
         // Silly moments end by themselves
         for errand in [Errand.stare, .lag] { let world = World(); for p in [world.dog, world.cat] { p.run(errand); p.tick(dt: 1 / 60, cursor: .zero); let shown = p.anim, still = p.frame; var changed = 0; for _ in 0..<120 { p.tick(dt: 1 / 60, cursor: .zero); if errand == .lag, p.frame != still || p.anim != shown { changed += 1 } }; expect(changed == 0, "\(errand) moves"); for _ in 0..<600 { p.tick(dt: 1 / 60, cursor: .zero) }; expect(p.trick != .lag && p.trick != .stare, "\(errand) never ends: \(String(describing: p.trick))") } }
     }
