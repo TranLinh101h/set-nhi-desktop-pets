@@ -848,7 +848,9 @@ final class PetBrain {
 
     /// Call after everything that moves it. Whatever it is doing: it never stays on a text field.
     func keepClear(dt: Double) {
-        guard !fields.isEmpty, !isHeld, curtain == nil, leap == nil || !isDodging,
+        // On its way out already, unless a field has just appeared where it wants to land.
+        let isLeaving = isDodging && leap.map { !Clearing.isCovering(fields, at: $0.to, areas: areas, scale: scale) } ?? false
+        guard !fields.isEmpty, !isHeld, curtain == nil, !isLeaving,
               let out = Clearing.exit(from: position, lift: perch == nil ? 0 : lift, fields: fields, areas: areas, scale: scale, squeezed: !inScene && perch == nil && leap == nil) else {
             if isDodging, leap == nil { isDodging = false }
             return
@@ -874,9 +876,11 @@ final class PetBrain {
             let extra = 46 * scale, d = max(d, 1)
             to = Clearing.clamp(CGPoint(x: out.x + (out.x - position.x) / d * extra, y: out.y + (out.y - position.y) / d * extra), to: area)
         }
+        let isNews = !isDodging
         isDodging = true
         hop(to: to, height: 26 * scale, within: 0.55)
         restTime = 0
+        guard isNews else { return }
         dodges.append(now)
         dodges.removeAll { now - $0 > 150 }
         mind.think("Né chỗ sếp gõ")

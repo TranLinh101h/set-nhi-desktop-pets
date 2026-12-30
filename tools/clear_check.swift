@@ -171,6 +171,12 @@ enum ClearCheck {
             }
             expect(w.longest < 0.05, "dropped x\(scale): \(w.culprit) \(w.longest), the way: \(way.joined(separator: " > "))")
         } }
+        // A search bar that unfolds under somebody already on the way out: a new way out at once
+        for scale in scales { for round in 0..<6 {
+            let w = World(scale: scale), middle = CGPoint(x: 600 + 40 * CGFloat(round), y: 500); w.dog.place(at: middle); w.run(0.1)
+            for height in [60, 160, 300, 440] as [CGFloat] { w.clear([Field(frame: CGRect(x: 400, y: 700 - height, width: 640, height: height), caret: nil)]); w.run(0.2) }
+            w.grace = 0.45; w.run(2); expect(w.longest < 0.05, "slow under a growing search bar x\(scale): \(w.culprit) \(w.longest)")
+        } }
         // Nobody stays in the gap between two fields
         let gap = World(scale: 0.35); gap.dog.place(at: CGPoint(x: 667, y: 249)); gap.clear(layouts.first { $0.0 == "form" }!.1); gap.run(1.5); expect(!(480...960).contains(gap.dog.position.x) || !(190...610).contains(gap.dog.position.y), "stays in the gap: \(gap.dog.position)")
         // Runs its figure of eight beside a field, and not across it
