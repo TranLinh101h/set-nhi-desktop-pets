@@ -103,6 +103,13 @@ enum ClearCheck {
             }
         }
         expect(Clearing.areas(screens: [screen], fields: [], scale: 1) == [screen], "changes the screen without fields")
+        // What a speech bubble keeps off: the fields, or the line being written where a page fills the screen.
+        for (name, fields) in layouts {
+            let kept = Clearing.kept(screens: [screen], fields: fields, scale: 0.5), areas = Clearing.areas(screens: [screen], fields: fields, scale: 0.5)
+            expect(kept.count == fields.count && !areas.contains { a in kept.contains { $0.insetBy(dx: 1, dy: 1).intersects(a) } }, "\(name): keeps \(kept)")
+            expect(name == "editor" ? kept[0].height < 400 && kept[0].contains(CGPoint(x: 500, y: 430)) : kept == fields.map(\.frame), "\(name): keeps the wrong part \(kept)")
+        }
+        expect(Clearing.kept(screens: [screen], fields: [], scale: 1).isEmpty, "keeps something without fields")
     }
 
     static func memory() {

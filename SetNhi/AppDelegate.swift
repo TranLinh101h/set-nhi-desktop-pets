@@ -421,12 +421,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Nobody goes where the user types.
     private func clearFields(_ fields: [Field]) {
-        let areas = Clearing.areas(screens: NSScreen.screens.map(\.visibleFrame), fields: fields, scale: settings.scale)
+        let screens = NSScreen.screens.map(\.visibleFrame), areas = Clearing.areas(screens: screens, fields: fields, scale: settings.scale)
         brain.areas = areas
         brain.fields = fields
         for pet in pets { pet.brain.areas = areas; pet.brain.fields = fields }
         playtime?.ball.areas = areas
-        PetPanel.fields = fields.map(\.frame)
+        PetPanel.fields = Clearing.kept(screens: screens, fields: fields, scale: settings.scale)
         // A show in that place is over; the others go on.
         if pets.contains(where: { $0.brain.inScene && $0.brain.isInTheWay }) || (brain.inScene && brain.isInTheWay) { director.clear() }
         battle.rogue?.move(into: areas)

@@ -22,16 +22,23 @@ enum Clearing {
     /// The parts of the screens that are left, the largest first. Nobody has to cross a field to get
     /// from one part to another on the same screen. Never empty while there is a screen.
     static func areas(screens: [CGRect], fields: [Field], scale: CGFloat) -> [CGRect] {
-        screens.flatMap { screen -> [CGRect] in
-            let here = fields.filter { $0.frame.intersects(screen) }
-            guard !here.isEmpty else { return [screen] }
-            let whole = parts(of: screen, without: here.map(\.frame), scale: scale)
-            if let best = whole.first, area(best) > area(screen) * 0.1 { return whole }
-            // The field fills the screen, like a full-page editor: stay well away from the line being written.
-            let lines = here.map { line(in: $0, on: screen) }
-            let rest = parts(of: screen, without: lines, scale: scale)
-            return rest.isEmpty ? [screen] : rest
-        }
+        screens.flatMap { split($0, fields: fields, scale: scale).free }
+    }
+
+    /// The parts that stay empty: the fields, or only the line being written where a field fills the screen.
+    static func kept(screens: [CGRect], fields: [Field], scale: CGFloat) -> [CGRect] {
+        screens.flatMap { split($0, fields: fields, scale: scale).kept }
+    }
+
+    private static func split(_ screen: CGRect, fields: [Field], scale: CGFloat) -> (free: [CGRect], kept: [CGRect]) {
+        let here = fields.filter { $0.frame.intersects(screen) }, frames = here.map(\.frame)
+        guard !here.isEmpty else { return ([screen], []) }
+        let whole = parts(of: screen, without: frames, scale: scale)
+        if let best = whole.first, area(best) > area(screen) * 0.1 { return (whole, frames) }
+        // Like a full-page editor: stay well away from the line being written.
+        let lines = here.map { line(in: $0, on: screen) }
+        let rest = parts(of: screen, without: lines, scale: scale)
+        return rest.isEmpty ? ([screen], []) : (rest, lines)
     }
 
     /// The stretch of a very large field around its caret.
