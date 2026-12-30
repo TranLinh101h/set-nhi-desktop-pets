@@ -136,7 +136,11 @@ enum ClearCheck {
         // What macOS says beats the guess and is not repeated
         let real = CGRect(x: 300, y: 120, width: 600, height: 70); m.saw(real, caret: CGPoint(x: 320, y: 150), in: [w, back], now: 1); f = m.fields(in: [w, back], now: 1)
         expect(f.map(\.frame) == [real] && f[0].caret == CGPoint(x: 320, y: 150), "certain: \(f)")
-        m.click(at: CGPoint(x: 600, y: 600), isText: true, in: [w, back], now: 2); m.type(5, in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).map(\.frame) == [real], "guesses although it knows")
+        m.click(at: CGPoint(x: 600, y: 600), isText: false, in: [w, back], now: 2); m.type(5, in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).map(\.frame) == [real], "guesses although it knows")
+        // Makes room before macOS has answered, and takes its word then
+        m.click(at: CGPoint(x: 600, y: 600), isText: true, in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).count == 2, "waits for macOS: \(m.fields(in: [w, back], now: 2))")
+        m.isNoText(in: w.id); expect(m.fields(in: [w, back], now: 2).map(\.frame) == [real], "keeps a wrong guess")
+        m.click(at: CGPoint(x: 600, y: 600), isText: true, in: [w, back], now: 2); m.saw(real, caret: nil, in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).map(\.frame) == [real], "keeps a guess it can replace")
         m.saw(CGRect(x: 300, y: 120, width: 600, height: 140), caret: nil, in: [w, back], now: 3); expect(m.fields(in: [w, back], now: 3).count == 1, "a growing field counts twice")
         // Covered by another window, and long ago
         expect(m.fields(in: [FieldMemory.Window(id: 3, frame: CGRect(x: 200, y: 50, width: 900, height: 400)), w], now: 4).isEmpty, "sees through windows"); expect(m.fields(in: [w], now: 900).isEmpty, "remembers for ever")

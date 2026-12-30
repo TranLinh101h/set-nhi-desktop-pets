@@ -163,9 +163,10 @@ struct FieldMemory {
         clicked = (p, w.id)
         typed = 0
         let list = places[w.id] ?? []
-        // In a known field, or somewhere else in a window whose fields are certain.
-        if list.contains(where: { $0.isCertain || $0.frame(in: w.frame).contains(p) }) { return }
-        places[w.id] = list.filter(\.isOpen).suffix(2) + [Place(Self.guess(around: p, in: w.frame), in: w.frame, caret: p, now: now, isCertain: false, isOpen: isText)]
+        if list.contains(where: { $0.frame(in: w.frame).contains(p) }) { return }
+        // Where macOS names the fields there is little to guess, but its answer may take a while.
+        if !isText, list.contains(where: \.isCertain) { return }
+        places[w.id] = list.filter(\.isCertain) + list.filter { !$0.isCertain && $0.isOpen }.suffix(2) + [Place(Self.guess(around: p, in: w.frame), in: w.frame, caret: p, now: now, isCertain: false, isOpen: isText)]
     }
 
     mutating func type(_ count: Int, in windows: [Window], now: Double) {
@@ -188,7 +189,11 @@ struct FieldMemory {
     }
 
     /// Forgets the guesses for a window, when macOS says that nothing in it takes text right now.
-    mutating func isNoText(in window: Int) { places[window]?.removeAll { !$0.isCertain && !$0.isOpen } }
+    /// Some apps say so all the time, so that counts for more where macOS has named a field before.
+    mutating func isNoText(in window: Int) {
+        let isReliable = places[window]?.contains(where: \.isCertain) ?? false
+        places[window]?.removeAll { !$0.isCertain && !$0.isUsed && (isReliable || !$0.isOpen) }
+    }
 
     /// Every field on the screen that no other window covers. `windows`: front to back.
     mutating func fields(in windows: [Window], now: Double) -> [Field] {
