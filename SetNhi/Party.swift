@@ -233,8 +233,15 @@ final class Party {
             let far = area.width * 0.3
             ledge = ledges.filter { $0.y < area.maxY - 40 * scale && $0.y > area.minY + 130 * scale && $0.to - $0.from > 150 * scale && $0.from < area.maxX - 80 * scale && $0.to > area.minX + 80 * scale }
                 .max { abs(($0.from + $0.to) / 2 - seeker.position.x) < abs(($1.from + $1.to) / 2 - seeker.position.x) }
-            if let ledge { spot = CGPoint(x: min(max((ledge.from + ledge.to) / 2 + .random(in: -40...40) * scale, area.minX), area.maxX), y: ledge.y) }
-            else { spot = CGPoint(x: seeker.position.x > area.midX ? area.minX - 88 * scale : area.maxX + 88 * scale, y: min(max(seeker.position.y + .random(in: -far...far) * 0.4, area.minY), area.maxY)) }
+            if let ledge { spot = CGPoint(x: min(max((ledge.from + ledge.to) / 2 + .random(in: -40...40) * scale, area.minX), area.maxX), y: ledge.y) } else {
+                // Beyond the edge of the screen, the far one first; not where the user types.
+                let y = min(max(seeker.position.y + .random(in: -far...far) * 0.4, area.minY), area.maxY), edges = [area.minX - 88 * scale, area.maxX + 88 * scale]
+                let hidden = (seeker.position.x > area.midX ? edges : edges.reversed()).map { CGPoint(x: $0, y: y) }.first { p in
+                    !pet.areas.contains { $0.contains(p) } && !pet.fields.contains { $0.frame.insetBy(dx: -40 * scale, dy: 0).intersects(Clearing.body(at: p, scale: scale)) }
+                }
+                guard let hidden else { say(pet, ["Chỗ đâu mà trốn!", "Trống trơn vầy trốn đi đâu?"]); return finish() }
+                spot = hidden
+            }
             say(seeker, ["Úp mặt nè. Năm, mười...", "Trốn đi! Đếm tới ba nha!"])
             pet.head(to: ledge == nil ? clamp(spot) : clamp(CGPoint(x: spot.x, y: spot.y - 90 * scale)), speed: 560 * unit)
             enter(1)
@@ -637,7 +644,7 @@ final class Party {
             enter(1)
         case 1, 2:
             let side = sin(t * 1.5)
-            dog.act(.lion, facingRight: cos(t * 1.5) > 0, at: CGPoint(x: spot.x + side * 74 * unit, y: spot.y))
+            dog.act(.lion, facingRight: cos(t * 1.5) > 0, at: clamp(CGPoint(x: spot.x + side * 74 * unit, y: spot.y)))
             if robot.inScene { robot.pose(.act, facingLeft: true) }
             cat?.act(.dance, facingRight: true)
             every(0.24) {

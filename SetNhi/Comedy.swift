@@ -72,7 +72,7 @@ extension Party {
         let speaks = time > 7.4 ? 9 : Int((time - 2.5) / 2.4)
         robot.pose(time > 10.6 ? .dance : .idle, facingLeft: true)
         for (i, pet) in pets.enumerated() {
-            if pet === sleeper, time > 5.6, time < 9.3, pets.count > 1 || time > 6 { pet.act(.sleep, facingRight: true) }
+            if pet === sleeper, time > 6.5, time < 9.3 { pet.act(.sleep, facingRight: true) }
             else if time > 10.8 { pet.act(.dance, facingRight: true) }
             else if time > 7.4 { pet.act(.pawR, facingRight: true) }
             else if time > 2.5, speaks == i { pet.act(.beg, facingRight: true) }
@@ -81,7 +81,7 @@ extension Party {
         at(0.1, 0) { say(robot, [topic.topic]) }
         at(2.5, 1) { say(talkers[0].0, [talkers[0].1]) }
         at(4.9, 2) { if talkers.count > 1 { say(talkers[1].0, [talkers[1].1]) } else { robot.pop(.dots); say(robot, ["Ờ... còn ai ý kiến không?"]) } }
-        if time > 6, time < 9.3 { every(0.8) { sleeper.pop(.zzz, above: 60, size: 18, life: 1.3) } }
+        if time > 6.8, time < 9.3 { every(0.8) { sleeper.pop(.zzz, above: 60, size: 18, life: 1.3) } }
         at(7.4, 3) { say(robot, ["Biểu quyết! Ai đồng ý giơ chân!"]) }
         at(9.3, 4) {
             sleeper.pop(.bang)
@@ -165,7 +165,7 @@ extension Party {
 
     private func skip(dt: Double) {
         guard robotPlays, let dog, let cat else { return finish() }
-        let gap = 104 * scale
+        let gap = min(104 * scale, area.width / 2)
         if step == 0 {
             if count == 0 {
                 count = 1
@@ -694,7 +694,7 @@ extension Party {
     private func cool() {
         guard let star = actors.first else { return finish() }
         let fan = actors.count > 1 ? actors[1] : nil, isCat = star.mind.species == .cat
-        let size = (isCat ? 45 : 41) * scale, eyes = CGPoint(x: star.position.x, y: star.position.y + 41 * scale)
+        let size = (isCat ? 56 : 50) * scale, eyes = CGPoint(x: star.position.x, y: star.position.y + 42 * scale)
         switch step {
         case 0:
             if count == 0 { count = 1; act = .random(in: 0..<3); spot = middle(width: 260 * unit, near: star.position) }

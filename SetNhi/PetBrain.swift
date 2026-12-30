@@ -413,6 +413,12 @@ final class PetBrain {
         areas.map(usable).min { Self.gap($0, position) < Self.gap($1, position) }
     }
 
+    /// For tricks that move it without a goal.
+    private func stayInside() {
+        guard perch == nil, let home else { return }
+        position.x = min(max(position.x, home.minX), home.maxX)
+    }
+
     private static func gap(_ r: CGRect, _ p: CGPoint) -> CGFloat {
         hypot(max(r.minX - p.x, 0, p.x - r.maxX), max(r.minY - p.y, 0, p.y - r.maxY))
     }
@@ -726,12 +732,12 @@ final class PetBrain {
     }
 
     /// Jumps in an arc.
-    private func hop(to point: CGPoint, height: CGFloat, then: Arrival? = nil) {
+    private func hop(to point: CGPoint, height: CGFloat, within limit: Double = .infinity, then: Arrival? = nil) {
         let d = hypot(point.x - position.x, point.y - position.y)
         if trick != nil { endTrick() }
         halt()
         perch = nil
-        leap = (position, point, height, 0.34 + Double(d / scale) / 900, then)
+        leap = (position, point, height, min(limit, 0.34 + Double(d / scale) / 900), then)
         direction = Self.direction(dx: point.x - position.x, dy: (point.y - position.y) * 0.4)
         kick(-5)
         start(.leap)
@@ -838,11 +844,11 @@ final class PetBrain {
     // MARK: Out of the way of the user's typing
 
     /// Whether it covers a text field right now.
-    var isInTheWay: Bool { !isHeld && Clearing.isCovering(fields, at: position, lift: lift, areas: areas, scale: scale) }
+    var isInTheWay: Bool { !isHeld && curtain == nil && Clearing.isCovering(fields, at: position, lift: lift, areas: areas, scale: scale) }
 
     /// Call after everything that moves it. Whatever it is doing: it never stays on a text field.
     func keepClear(dt: Double) {
-        guard !fields.isEmpty, !isHeld, leap == nil || !isDodging,
+        guard !fields.isEmpty, !isHeld, curtain == nil, leap == nil || !isDodging,
               let out = Clearing.exit(from: position, lift: perch == nil ? 0 : lift, fields: fields, areas: areas, scale: scale) else {
             if isDodging, leap == nil { isDodging = false }
             return
@@ -869,7 +875,7 @@ final class PetBrain {
             to = Clearing.clamp(CGPoint(x: out.x + (out.x - position.x) / d * extra, y: out.y + (out.y - position.y) / d * extra), to: area)
         }
         isDodging = true
-        hop(to: to, height: 26 * scale)
+        hop(to: to, height: 26 * scale, within: 0.55)
         restTime = 0
         dodges.append(now)
         dodges.removeAll { now - $0 > 150 }
@@ -1691,6 +1697,7 @@ final class PetBrain {
         case .moonwalk:
             velocity = CGVector(dx: 190 * scale, dy: 0)
             position.x -= side * 58 * scale * step
+            stayInside()
             every(0.3, dt: dt) { self.floatUp(.note, x: .random(in: -34...34), size: 20) }
             if t > 3.2 {
                 burst(.sparkle, count: 7, speed: 120, size: 18)
@@ -1786,6 +1793,7 @@ final class PetBrain {
             }
         case .scoot:
             position.x += side * max(0, sin(CGFloat(clock) / 12 * 2 * .pi)) * 80 * scale * step
+            stayInside()
             trail(dt: dt, every: 0.16)
             finish(afterLoops: 4)
         case .sneeze:

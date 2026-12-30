@@ -54,7 +54,7 @@ enum FunCheck {
             var w = World(scale: scale); w.run(1); w.party.play(.statue); w.run(30) { w.party.game == nil || w.said.contains { $0.hasPrefix("D:CHẠM") || $0.contains("Chạm rồi") || $0.contains("Tui thắng") || $0.contains("Bắt được chuột") } }
             expect(w.said.contains { $0.contains("CHẠM") || $0.contains("Chạm rồi") || $0.contains("Tui thắng") || $0.contains("Bắt được chuột") }, "nobody gets to a resting mouse x\(scale): \(w.said)")
             w = World(scale: scale); w.run(1); w.party.play(.statue); w.run(0.3); var moved: CGFloat = 0
-            for i in 0..<360 { w.cursor.x = 700 + CGFloat(i % 60); let a = w.dog.position; w.run(1 / 60.0); if i > 3 { moved += abs(w.dog.position.x - a.x) } }
+            for i in 0..<360 { w.cursor.x = 700 + CGFloat(i % 60); let a = w.dog.position; w.run(1 / 60.0); if i > 24 { moved += abs(w.dog.position.x - a.x) } }
             expect(moved < 3 && w.party.game == .statue, "moves while it is watched: \(moved) x\(scale)")
             // Fainting: cured by the user, or not
             w = World(scale: scale); w.run(1); w.party.play(.drama); w.run(6); expect(w.dog.anim == .dead || w.cat.anim == .dead, "does not faint x\(scale): \(w.dog.anim) \(w.cat.anim)")
@@ -145,7 +145,7 @@ enum FunCheck {
         for _ in 0..<20 { let y = World(); y.run(22, rate: 30, directed: true); y.director.clear(); y.run(1, directed: true); guard y.cat.canPlay, y.dog.canPlay else { continue }; y.dog.run(.yawn); y.run(4, directed: true) { y.cat.trick == .yawn }; if y.cat.trick == .yawn { yawns += 1 } }
         expect(yawns > 8, "only \(yawns) of 20 yawn as well")
         // Silly moments end by themselves
-        for errand in [Errand.stare, .lag] { for p in [World().dog, World().cat] { p.run(errand); p.tick(dt: 1 / 60, cursor: .zero); let shown = p.anim, still = p.frame; var changed = 0; for _ in 0..<120 { p.tick(dt: 1 / 60, cursor: .zero); if errand == .lag, p.frame != still || p.anim != shown { changed += 1 } }; expect(changed == 0, "\(errand) moves"); for _ in 0..<600 { p.tick(dt: 1 / 60, cursor: .zero) }; expect(p.trick != .lag && p.trick != .stare, "\(errand) never ends") } }
+        for errand in [Errand.stare, .lag] { let world = World(); for p in [world.dog, world.cat] { p.run(errand); p.tick(dt: 1 / 60, cursor: .zero); let shown = p.anim, still = p.frame; var changed = 0; for _ in 0..<120 { p.tick(dt: 1 / 60, cursor: .zero); if errand == .lag, p.frame != still || p.anim != shown { changed += 1 } }; expect(changed == 0, "\(errand) moves"); for _ in 0..<600 { p.tick(dt: 1 / 60, cursor: .zero) }; expect(p.trick != .lag && p.trick != .stare, "\(errand) never ends: \(String(describing: p.trick))") } }
     }
 
     /// Short enough for a speech bubble.

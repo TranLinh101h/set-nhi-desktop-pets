@@ -17,6 +17,7 @@ final class InputWatcher {
     private var monitor: Any?
     private var isAsking = false, asksAgain = false
     private var scannedAt: [Int: Double] = [:]
+    private var isChanged = false               // the user clicked or came from another app
     private var typedAt = -100.0, askedAt = -100.0
     private let queue = DispatchQueue(label: "fields", qos: .userInitiated)
     private var now: Double { CACurrentMediaTime() }
@@ -63,6 +64,7 @@ final class InputWatcher {
             memory.click(at: NSEvent.mouseLocation, isText: Self.pointerIsText, in: windows, now: now)
             publish()
         } else {
+            isChanged = true
             for delay in [0.05, 0.45] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.ask() } }
         }
     }
@@ -71,6 +73,7 @@ final class InputWatcher {
         guard DeleteWatcher.isAllowed, let app = NSWorkspace.shared.frontmostApplication, let url = app.bundleURL else { return }
         let pid = app.processIdentifier
         queue.async { ElectronHelp.ask(pid: pid, bundle: url) }
+        isChanged = true
         for delay in [0.25, 1.2] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.ask() } }
     }
 
@@ -96,8 +99,8 @@ final class InputWatcher {
         let desk = Caret.Desk(top: NSScreen.screens.first?.frame.maxY ?? 0, screens: NSScreen.screens.map(\.frame))
         let front = NSWorkspace.shared.frontmostApplication?.processIdentifier, window = windows.first?.id ?? 0
         // The other fields of a window, before the user gets to them. That takes longer, so not often.
-        let scans = now - (scannedAt[window] ?? -100) > 12
-        if scans { scannedAt[window] = now; if scannedAt.count > 60 { scannedAt = [window: now] } }
+        let scans = now - (scannedAt[window] ?? -100) > (isChanged ? 5 : 60)
+        if scans { isChanged = false; scannedAt[window] = now; if scannedAt.count > 60 { scannedAt = [window: now] } }
         queue.async { [weak self] in
             let focused = FieldFinder.focused(on: desk)
             let others = scans ? front.map { FieldFinder.all(in: $0, on: desk) } ?? [] : []

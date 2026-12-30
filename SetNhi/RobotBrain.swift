@@ -178,7 +178,8 @@ final class RobotBrain: Drawable {
         if let point { position = point }
         lift = height
         facesLeft = facingLeft
-        play(next)
+        // The warriors have no dance of their own.
+        play(next == .dance && form != .spark ? .act : next)
     }
 
     func change(to next: RobotForm) { if form != next, !isTransforming { transform(to: next, then: nil) } }
