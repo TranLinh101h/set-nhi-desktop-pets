@@ -177,6 +177,11 @@ enum ClearCheck {
             for height in [60, 160, 300, 440] as [CGFloat] { w.clear([Field(frame: CGRect(x: 400, y: 700 - height, width: 640, height: height), caret: nil)]); w.run(0.2) }
             w.grace = 0.45; w.run(2); expect(w.longest < 0.05, "slow under a growing search bar x\(scale): \(w.culprit) \(w.longest)")
         } }
+        // Interrupted on the way out: goes on leaving
+        for scale in scales { for (what, interrupt) in [("keys", { $0.react(to: .keys(1)) }), ("a stroll", { $0.run(.stroll) }), ("a poke", { $0.perform(.poke) }), ("a greeting", { $0.greetReturn(after: 500) })] as [(String, (PetBrain) -> Void)] {
+            let w = World(scale: scale); w.dog.place(at: CGPoint(x: 700, y: 60)); w.run(0.1); w.clear(layouts[0].1); w.run(0.15); interrupt(w.dog)
+            w.grace = 0.7; w.run(3); expect(w.longest < 0.05, "\(what) in the middle of a leap x\(scale): \(w.culprit) \(w.longest)")
+        } }
         // Nobody stays in the gap between two fields
         let gap = World(scale: 0.35); gap.dog.place(at: CGPoint(x: 667, y: 249)); gap.clear(layouts.first { $0.0 == "form" }!.1); gap.run(1.5); expect(!(480...960).contains(gap.dog.position.x) || !(190...610).contains(gap.dog.position.y), "stays in the gap: \(gap.dog.position)")
         // Runs its figure of eight beside a field, and not across it

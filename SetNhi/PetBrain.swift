@@ -94,7 +94,10 @@ final class PetBrain {
     private(set) var direction = 0              // 0...15, 0 = towards the viewer, 4 = screen-right
     private(set) var trickMirrored = false
     private(set) var isMoving = false
-    private(set) var trick: Trick?
+    private(set) var trick: Trick? {
+        // Whatever interrupts a leap ends it.
+        didSet { if oldValue == .leap, trick != .leap { leap = nil; isDodging = false } }
+    }
     private(set) var isCarrying = false         // following a file drag
     private(set) var isHeld = false             // picked up with the mouse
     let fx = FX()
@@ -880,8 +883,8 @@ final class PetBrain {
             to = Clearing.clamp(CGPoint(x: out.x + (out.x - position.x) / d * extra, y: out.y + (out.y - position.y) / d * extra), to: area)
         }
         let isNews = !isDodging
-        isDodging = true
         hop(to: to, height: 26 * scale, within: 0.55)
+        isDodging = true
         restTime = 0
         guard isNews else { return }
         dodges.append(now)
