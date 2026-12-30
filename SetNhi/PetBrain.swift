@@ -849,15 +849,15 @@ final class PetBrain {
     /// Whether it covers a text field right now.
     var isInTheWay: Bool { !isHeld && curtain == nil && Clearing.isCovering(fields, at: position, lift: lift, areas: areas, scale: scale) }
 
-    /// The same, or stuck in a narrow gap between two of them.
-    var isMisplaced: Bool { !isHeld && curtain == nil && perch == nil && Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, squeezed: true) != nil }
+    /// The same, or cut off by them, such as in a narrow gap.
+    var isMisplaced: Bool { !isHeld && curtain == nil && perch == nil && Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, strict: true) != nil }
 
     /// Call after everything that moves it. Whatever it is doing: it never stays on a text field.
     func keepClear(dt: Double) {
         // On its way out already, unless a field has just appeared where it wants to land.
         let isLeaving = isDodging && leap.map { !Clearing.isCovering(fields, at: $0.to, areas: areas, scale: scale) } ?? false
         guard !fields.isEmpty, !isHeld, curtain == nil, !isLeaving,
-              let out = Clearing.exit(from: position, lift: perch == nil ? 0 : lift, fields: fields, areas: areas, scale: scale, squeezed: !inScene && perch == nil && leap == nil) else {
+              let out = Clearing.exit(from: position, lift: perch == nil ? 0 : lift, fields: fields, areas: areas, scale: scale, strict: !inScene && perch == nil && leap == nil) else {
             if isDodging, leap == nil { isDodging = false }
             return
         }

@@ -88,11 +88,20 @@ enum Clearing {
     static func clamp(_ p: CGPoint, to r: CGRect) -> CGPoint { CGPoint(x: min(max(p.x, r.minX), r.maxX), y: min(max(p.y, r.minY), r.maxY)) }
 
     /// The nearest place next to the fields for somebody who stands on one; nil when nothing is covered.
-    /// `squeezed`: also for somebody in a gap between two fields that is too narrow to live in.
-    static func exit(from p: CGPoint, lift: CGFloat = 0, fields: [Field], areas: [CGRect], scale: CGFloat, squeezed: Bool = false) -> CGPoint? {
-        let narrow = squeezed ? CGSize(width: 112 * scale + 34, height: 96 * scale + 34) : .zero
-        guard isCovering(fields, at: p, lift: lift, areas: areas, scale: scale, reach: narrow) else { return nil }
-        return areas.map { clamp(p, to: feet(in: $0, scale: scale)) }.min { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }
+    /// `strict`: also for somebody cut off by the fields, such as in a narrow gap between two of them.
+    static func exit(from p: CGPoint, lift: CGFloat = 0, fields: [Field], areas: [CGRect], scale: CGFloat, strict: Bool = false) -> CGPoint? {
+        guard isCovering(fields, at: p, lift: lift, areas: areas, scale: scale) || strict && isCutOff(p, fields: fields, areas: areas, scale: scale) else { return nil }
+        return way(from: p, into: areas, scale: scale)
+    }
+
+    private static func way(from p: CGPoint, into areas: [CGRect], scale: CGFloat) -> CGPoint? {
+        areas.map { clamp(p, to: feet(in: $0, scale: scale)) }.min { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }
+    }
+
+    /// On the screen, but in none of the areas.
+    private static func isCutOff(_ p: CGPoint, fields: [Field], areas: [CGRect], scale: CGFloat) -> Bool {
+        guard !fields.isEmpty, let to = way(from: p, into: areas, scale: scale), hypot(to.x - p.x, to.y - p.y) > 24 * max(scale, 0.7) else { return false }
+        return (areas + fields.map(\.frame)).reduce(.null) { $0.union($1) }.contains(p)
     }
 
     /// The place itself, or the nearest one that is no field.
@@ -101,8 +110,8 @@ enum Clearing {
     }
 
     /// Next to a field, but in one of the areas, is fine.
-    static func isCovering(_ fields: [Field], at p: CGPoint, lift: CGFloat = 0, areas: [CGRect], scale: CGFloat, reach: CGSize = .zero) -> Bool {
-        let body = body(at: p, lift: lift, scale: scale).insetBy(dx: -reach.width, dy: -reach.height)
+    static func isCovering(_ fields: [Field], at p: CGPoint, lift: CGFloat = 0, areas: [CGRect], scale: CGFloat) -> Bool {
+        let body = body(at: p, lift: lift, scale: scale)
         return fields.contains { $0.frame.intersects(body) } && !areas.contains { feet(in: $0, scale: scale).insetBy(dx: -1, dy: -1).contains(p) }
     }
 

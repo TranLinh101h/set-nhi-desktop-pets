@@ -728,11 +728,12 @@ final class RobotBrain: Drawable {
     /// Whether he covers a text field right now.
     var isInTheWay: Bool { !isHeld && Clearing.isCovering(fields, at: position, areas: areas, scale: scale) }
 
-    var isMisplaced: Bool { !isHeld && perch == nil && Clearing.exit(from: position, fields: fields, areas: areas, scale: scale, squeezed: true) != nil }
+    /// The same, or cut off by them, such as in a narrow gap.
+    var isMisplaced: Bool { !isHeld && perch == nil && Clearing.exit(from: position, fields: fields, areas: areas, scale: scale, strict: true) != nil }
 
     /// Call after everything that moves him: he never stays on a text field.
     func keepClear(dt: Double) {
-        guard !fields.isEmpty, !isHeld, let out = Clearing.exit(from: position, fields: fields, areas: areas, scale: scale, squeezed: !inScene && perch == nil) else { isDodging = false; return }
+        guard !fields.isEmpty, !isHeld, let out = Clearing.exit(from: position, fields: fields, areas: areas, scale: scale, strict: !inScene && perch == nil) else { isDodging = false; return }
         let d = distance(out)
         isDodging = d > 24 * unit
         // Faster than he walks, but not so fast that he seems to vanish.
