@@ -145,6 +145,7 @@ final class PetBrain {
     private var velocity = CGVector.zero
     private var clock = 0.0                     // time inside the current animation, in frames
     private var holds = false                   // plays the animation once and stops at its end
+    private var still: Int?                     // the only picture shown, as in a photograph
     private var passage: (then: Anim, reversed: Bool, rate: Double)?    // between standing, sitting and lying
     private var gaze = CGPoint.zero             // where the head points, in degrees
     private var looksLeft = false
@@ -914,6 +915,7 @@ final class PetBrain {
         if next.isDirectional { direction = facingRight ? 2 : 14 }
         if trick != .act { start(.act) }
         holds = false
+        still = nil
         switchTo(next)
     }
 
@@ -925,6 +927,14 @@ final class PetBrain {
         if trick != .act { start(.act) }
         play(next)
         holds = true
+    }
+
+    /// Does not move a hair: one picture of an animation, seen from any side.
+    func freeze(_ next: Anim, at picture: Int, way: Int = 2) {
+        act(next, facingRight: way < 8)
+        if next.isDirectional { direction = way }
+        still = min(picture, next.frames - 1)
+        frame = still!
     }
 
     /// The animation that plays once has come to its end.
@@ -1836,10 +1846,10 @@ final class PetBrain {
             // 0-7 drop, hold (one leg twitches), 17-19 peek
             let t = trickTime
             frame = t < 0.65 ? min(Int(t * 12), 7) : t < 3.3 ? 8 + Int((t - 0.65) * 4) % 8 : min(17 + Int((t - 3.3) * 3), 19)
-        default: frame = holds ? min(Int(clock), anim.frames - 1) : Int(clock) % anim.frames
+        default: frame = still ?? (holds ? min(Int(clock), anim.frames - 1) : Int(clock) % anim.frames)
         }
         if anim == .look { frame = glance.column }
-        if anim == .idle || anim == .sit { liven() }
+        if still == nil, anim == .idle || anim == .sit { liven() }
     }
 
     /// Blinks and flicks an ear at odd moments instead of once per loop.
@@ -1883,7 +1893,7 @@ final class PetBrain {
     }
 
     private func kick(_ impulse: CGFloat) { squashVelocity += impulse }
-    private func play(_ next: Anim) { anim = next; clock = 0; frame = 0; passage = nil; holds = false }
+    private func play(_ next: Anim) { anim = next; clock = 0; frame = 0; passage = nil; holds = false; still = nil }
     private func switchTo(_ next: Anim) { if anim != next { play(next) } }
 
     private func turn(towards target: Int, dt: Double, stepTime: Double) {

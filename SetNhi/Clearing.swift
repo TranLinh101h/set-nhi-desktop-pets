@@ -52,7 +52,7 @@ enum Clearing {
                         CGRect(x: hole.maxX, y: r.minY, width: r.maxX - hole.maxX, height: r.height),
                         CGRect(x: r.minX, y: r.minY, width: r.width, height: hole.minY - r.minY),
                         CGRect(x: r.minX, y: hole.maxY, width: r.width, height: r.maxY - hole.maxY)]
-            }.filter { $0.width >= 112 * scale + 34 && $0.height >= 96 * scale + 34 }
+            }.filter { $0.size.width >= 112 * scale + 34 && $0.size.height >= 96 * scale + 34 }     // not .width, which is never negative
             free = free.enumerated().filter { i, r in !free.enumerated().contains { j, other in j != i && other.contains(r) && (other != r || j < i) } }.map(\.element)
         }
         free.sort { area($0) > area($1) }

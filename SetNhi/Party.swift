@@ -2,16 +2,41 @@ import Foundation
 
 /// Something lying about or in the air that belongs to nobody: a cup, a laser dot, a lucky envelope.
 struct Toy: Equatable { var kind: FXKind; var position: CGPoint; var size: CGFloat; var angle: CGFloat = 0; var opacity: CGFloat = 1 }
-/// Drawn between two mouths.
-struct Rope: Equatable { var from: CGPoint; var to: CGPoint; var knot: CGFloat }
+/// Drawn between two mouths or two pairs of hands.
+struct Rope: Equatable {
+    var from: CGPoint
+    var to: CGPoint
+    /// Where the red mark is, from 0 to 1; nil for a rope without one.
+    var knot: CGFloat?
+    /// How far the middle is above the straight line, or below it.
+    var bow: CGFloat = 0
+}
 
 /// Games for whoever is there. Pure logic like Duo; anything the user does to one of the players ends the game.
 final class Party {
     enum Game: String, CaseIterable, Codable {
         case hide, laser, conga, cup, tug, box, lion
+        // The comic ones, see Comedy.swift.
+        case meeting, photo, skip, banana, cloud, statue, magic, hiccup, copycat, drama, cool, gym
+
+        /// Played for laughs.
+        static let comedy: [Game] = [.meeting, .photo, .skip, .banana, .cloud, .statue, .magic, .hiccup, .copycat, .drama, .cool, .gym]
+        static let classic = allCases.filter { !comedy.contains($0) }
 
         var title: String {
             switch self {
+            case .meeting: return "Họp khẩn"
+            case .photo: return "Chụp hình"
+            case .skip: return "Nhảy dây"
+            case .banana: return "Vỏ chuối"
+            case .cloud: return "Mây đen"
+            case .statue: return "Đứng hình"
+            case .magic: return "Ảo thuật"
+            case .hiccup: return "Nấc cụt"
+            case .copycat: return "Nhại"
+            case .drama: return "Ăn vạ"
+            case .cool: return "Đeo kính"
+            case .gym: return "Thể dục"
             case .hide: return "Trốn tìm"
             case .laser: return "Đèn laser"
             case .conga: return "Rồng rắn"
@@ -29,6 +54,10 @@ final class Party {
             case .laser: return corgi || cat
             case .cup, .box: return cat
             case .lion: return corgi
+            case .meeting, .magic: return robot && (corgi || cat)
+            case .skip: return corgi && cat && robot
+            case .copycat: return corgi && cat
+            case .photo, .banana, .cloud, .statue, .hiccup, .drama, .cool, .gym: return corgi || cat
             }
         }
     }
@@ -37,42 +66,44 @@ final class Party {
     var pets: [PetBrain] { didSet { if game != nil { stop() } } }
     var hasRobot = true { didSet { if !hasRobot, game != nil { stop() } } }
     private(set) var game: Game?
-    private(set) var toys: [Toy] = []
-    private(set) var rope: Rope?
+    var toys: [Toy] = []
+    var rope: Rope?
     /// Window edges to hide behind and to push cups from.
     var ledges: [Ledge] = []
 
-    private var cast: [Performer] = []
-    private var step = 0
-    private var time = 0.0                      // in the current step
-    private var total = 0.0
-    private var beat = 0.0
-    private var count = 0
-    private var now = 0.0
+    var cast: [Performer] = []
+    var step = 0
+    var time = 0.0                      // in the current step
+    var total = 0.0
+    var beat = 0.0
+    var count = 0
+    /// Which of its jokes a comic game tells this time.
+    var act = 0
+    var now = 0.0
     private var spokeAt = -10.0
-    private var spot = CGPoint.zero
-    private var from = CGPoint.zero
-    private var ledge: Ledge?
-    private var trail: [CGPoint] = []
-    private var pull: CGFloat = 0
-    private var drift: CGFloat = 0
-    private var dot = CGPoint.zero
-    private var cursor = CGPoint.zero
-    private var cursorMoved = -10.0
+    var spot = CGPoint.zero
+    var from = CGPoint.zero
+    var ledge: Ledge?
+    var trail: [CGPoint] = []
+    var pull: CGFloat = 0
+    var drift: CGFloat = 0
+    var dot = CGPoint.zero
+    var cursor = CGPoint.zero
+    var cursorMoved = -10.0
     /// The user holds the laser; otherwise it dances by itself.
     private var isGuided = false
-    private var help: [ObjectIdentifier: CGFloat] = [:]
+    var help: [ObjectIdentifier: CGFloat] = [:]
 
     init(robot: RobotBrain, pets: [PetBrain]) {
         self.robot = robot
         self.pets = pets
     }
 
-    private var dog: PetBrain? { cast.compactMap { $0 as? PetBrain }.first { $0.mind.species == .corgi } }
-    private var cat: PetBrain? { cast.compactMap { $0 as? PetBrain }.first { $0.mind.species == .cat } }
-    private var scale: CGFloat { cast.first?.scale ?? 1 }
-    private var unit: CGFloat { max(scale, 0.7) }
-    private var area: CGRect { cast.first?.playground ?? CGRect(x: 0, y: 0, width: 800, height: 500) }
+    var dog: PetBrain? { cast.compactMap { $0 as? PetBrain }.first { $0.mind.species == .corgi } }
+    var cat: PetBrain? { cast.compactMap { $0 as? PetBrain }.first { $0.mind.species == .cat } }
+    var scale: CGFloat { cast.first?.scale ?? 1 }
+    var unit: CGFloat { max(scale, 0.7) }
+    var area: CGRect { cast.first?.playground ?? CGRect(x: 0, y: 0, width: 800, height: 500) }
 
     private func isReady(_ pet: PetBrain) -> Bool {
         pet.roams && !pet.isQuiet && !pet.isHeld && !pet.isCarrying && ![.zapped, .fall, .leap, .thrown].contains(pet.trick)
@@ -99,8 +130,14 @@ final class Party {
         case .lion:
             players = dogs + cats
             if robotIsReady { players.append(robot) }
+        case .meeting, .photo, .skip, .banana, .magic, .hiccup, .gym:
+            if robotIsReady { players.append(robot) }
+        case .cloud, .statue, .copycat: break
+        // One has the stage, the other one has an opinion.
+        case .drama, .cool: if Bool.random() { players.reverse() }
         }
         cast = players
+        act = 0
         game = next
         step = 0
         time = 0
@@ -114,7 +151,7 @@ final class Party {
         isGuided = guided
         for who in players {
             if let pet = who as? PetBrain { pet.enterScene(); pet.mind.think("Đang chơi: \(next.title.lowercased())") }
-            else { robot.enterScene(as: next == .lion ? .drums : .spark); robot.isInsulated = true }
+            else { robot.enterScene(as: next == .lion ? .drums : next == .magic ? .mage : .spark); robot.isInsulated = true }
         }
     }
 
@@ -129,9 +166,9 @@ final class Party {
         return true
     }
 
-    private func enter(_ next: Int) { step = next; time = 0; beat = 0 }
-    private func every(_ interval: Double, _ action: () -> Void) { if beat >= interval { beat = 0; action() } }
-    private func clamp(_ p: CGPoint) -> CGPoint { CGPoint(x: min(max(p.x, area.minX), area.maxX), y: min(max(p.y, area.minY), area.maxY)) }
+    func enter(_ next: Int) { step = next; time = 0; beat = 0 }
+    func every(_ interval: Double, _ action: () -> Void) { if beat >= interval { beat = 0; action() } }
+    func clamp(_ p: CGPoint) -> CGPoint { CGPoint(x: min(max(p.x, area.minX), area.maxX), y: min(max(p.y, area.minY), area.maxY)) }
 
     // MARK: Tick
 
@@ -155,7 +192,20 @@ final class Party {
         case .tug: tug(dt: dt)
         case .box: box(dt: dt)
         case .lion: lion()
+        default: comedy(game, dt: dt)
         }
+    }
+
+    /// Sends them to their places; true once everybody is there, or when it takes too long.
+    func gather(_ places: [(who: Performer, at: CGPoint)], speed: CGFloat = 420, within limit: Double = 5) -> Bool {
+        var isReady = true
+        for (who, place) in places {
+            let p = clamp(place)
+            guard who.distance(to: p) > 24 * unit else { continue }
+            who.head(to: p, speed: speed * unit)
+            isReady = false
+        }
+        return isReady && time > 0.3 || time > limit
     }
 
     // MARK: Hide and seek
@@ -251,7 +301,7 @@ final class Party {
         pet.act(ledge == nil ? .crawl : .idle, facingRight: spot.x < area.midX, at: hiding(peek: up))
     }
 
-    private func turnAway(_ who: Performer) {
+    func turnAway(_ who: Performer) {
         if let pet = who as? PetBrain { pet.face(8, .sit) } else { who.wait(facingRight: true) }
     }
 
@@ -455,9 +505,7 @@ final class Party {
                 drift = 0
                 say(cast[0], ["Kéo co! Thua rửa chén!", "Dây này của tui!"])
             }
-            cast[left].head(to: clamp(CGPoint(x: from.x - gap, y: from.y)), speed: 440 * unit)
-            cast[1 - left].head(to: clamp(CGPoint(x: from.x + gap, y: from.y)), speed: 440 * unit)
-            guard (time > 0.4 && cast.allSatisfy { !$0.isMoving }) || time > 5 else { return }
+            guard gather([(cast[left], CGPoint(x: from.x - gap, y: from.y)), (cast[1 - left], CGPoint(x: from.x + gap, y: from.y))], speed: 440) else { return }
             enter(1)
         }
         let a = cast[left], b = cast[1 - left]
@@ -565,10 +613,10 @@ final class Party {
         case 0:
             if robot.inScene, robot.isTransforming { time = 0; return }
             spot = clamp(CGPoint(x: min(max(dog.position.x, area.minX + 160 * unit), max(area.minX + 160 * unit, area.maxX - 160 * unit)), y: dog.position.y))
-            dog.head(to: spot, speed: 420 * unit)
-            cat?.head(to: clamp(CGPoint(x: spot.x - 150 * unit, y: spot.y)), speed: 420 * unit)
-            if robot.inScene { robot.head(to: clamp(CGPoint(x: spot.x + 150 * unit, y: spot.y)), speed: 420 * unit) }
-            guard (time > 0.3 && cast.allSatisfy { !$0.isMoving }) || time > 4 else { return }
+            var places: [(who: Performer, at: CGPoint)] = [(dog, spot)]
+            if let cat { places.append((cat, CGPoint(x: spot.x - 150 * unit, y: spot.y))) }
+            if robot.inScene { places.append((robot, CGPoint(x: spot.x + 150 * unit, y: spot.y))) }
+            guard gather(places, within: 4) else { return }
             dog.burst([.dust], count: 8, speed: 120, size: 46, gravity: 0)
             dog.flash()
             say(dog, ["Múa lân đây! Tùng cắc tùng!", "Lân corgi xin ra mắt!"])
@@ -610,11 +658,11 @@ final class Party {
 
     // MARK: Ending
 
-    private func everyoneHadFun(_ amount: Double) {
+    func everyoneHadFun(_ amount: Double) {
         for case let pet as PetBrain in cast { pet.mind.hadFun(amount); pet.mind.traits.drift(\.playful, 0.008) }
     }
 
-    private func finish() {
+    func finish() {
         let players = cast
         game = nil
         cast = []
@@ -632,7 +680,7 @@ final class Party {
     }
 
     /// Only one of them talks at a time, so the bubbles never cover each other.
-    private func say(_ who: Performer, _ lines: [String]) {
+    func say(_ who: Performer, _ lines: [String]) {
         for other in cast where other !== who { other.hush() }
         spokeAt = now
         who.speak(lines)

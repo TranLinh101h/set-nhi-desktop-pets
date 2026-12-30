@@ -4,7 +4,7 @@ import Foundation
 @main
 enum ClearCheck {
     static var failures = 0
-    static func expect(_ ok: Bool, _ what: String) { if !ok { failures += 1; if failures < 40 { print("FAIL \(what)") } } }
+    static func expect(_ ok: Bool, _ what: String) { if !ok { failures += 1; if failures < 30 { print("FAIL \(what)") } } }
     static let screen = CGRect(x: 0, y: 0, width: 1440, height: 860)
     static let scales: [CGFloat] = [0.35, 0.5, 0.75, 1, 1.35, 1.8]
     /// A chat box at the bottom of a window, one across the whole window, a search page, an address bar, a form, a full-page editor.
