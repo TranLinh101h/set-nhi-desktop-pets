@@ -135,7 +135,7 @@ extension Party {
         for i in 0..<3 { at(Double(i) * 0.9, i) { say(boss, [calls[i]]) } }
         at(2.7, 3) {
             let lens = CGPoint(x: from.x - 14 * scale, y: from.y + icon * 0.6)
-            boss.fx.emit(.bang, at: lens, life: 0.3, size: 90 * max(scale, 0.6), grow: 1.8, front: true)
+            boss.fx.emit(.sparkle, at: lens, life: 0.35, size: 130 * max(scale, 0.6), grow: 1.6, front: true)
             for who in cast { (who as? PetBrain)?.flash() }
         }
         switch act {
@@ -325,7 +325,8 @@ extension Party {
         let pets = actors
         guard let first = pets.first else { return finish() }
         let other = pets.count > 1 ? pets[1] : nil, victim = step >= 3 ? other ?? first : first
-        let size = 84 * max(scale, 0.55), above = 118 * scale + size * 0.2
+        // Higher than what the victim has to say about it.
+        let size = 84 * max(scale, 0.55), above = 96 * scale + 52 + size * 0.36
         if step == 0 {
             act = .random(in: 0..<2)
             dot = CGPoint(x: first.position.x + (first.position.x < area.midX ? 1 : -1) * 320 * unit, y: first.position.y + above + 60 * scale)
@@ -340,7 +341,7 @@ extension Party {
         let fade = step == 5 ? CGFloat(max(0, 1 - time / 0.6)) : CGFloat(min(1, total / 0.5))
         toys = [Toy(kind: .cloud, position: CGPoint(x: dot.x, y: dot.y + 3 * scale * wave(3)), size: step == 5 ? size * (0.7 + 0.3 * fade) : size, opacity: fade)]
         if rains {
-            every(0.055) { victim.fx.emit(.drop, at: CGPoint(x: dot.x + .random(in: -30...30) * scale, y: dot.y - 24 * scale), velocity: CGVector(dx: 0, dy: -260 * scale), life: 0.36, size: .random(in: 9...13) * max(scale, 0.7), front: true) }
+            every(0.055) { victim.fx.emit(.drop, at: CGPoint(x: dot.x + .random(in: -30...30) * scale, y: dot.y - 24 * scale), velocity: CGVector(dx: 0, dy: -(above - 40 * scale) / 0.42), life: 0.42, size: .random(in: 9...13) * max(scale, 0.7), front: true) }
         }
         switch step {
         case 1:
@@ -734,12 +735,13 @@ extension Party {
     private func gym() {
         let pets = actors
         guard let coach = cast.last else { return finish() }
+        let you = coach === robot ? "bạn" : "sếp", me = coach === robot ? "mình" : coach === cat ? "tui" : "em"
         switch step {
         case 0:
             if count == 0 {
                 count = 1
                 spot = middle(width: 110 * CGFloat(cast.count) * unit, near: coach.position)
-                say(coach, ["Đứng dậy tập thể dục nào sếp!", "Giờ thể dục! Sếp tập chung nha!"])
+                say(coach, ["Đứng dậy tập thể dục nào \(you)!", "Giờ thể dục! Tập chung nha \(you)!"])
             }
             let left = spot.x - 50 * CGFloat(cast.count - 1) * unit
             guard gather(cast.enumerated().map { i, who in (who, CGPoint(x: left + 100 * CGFloat(i) * unit, y: spot.y)) }) else { return }
@@ -752,7 +754,7 @@ extension Party {
                 if isLazy, part > 0 { pet.act(.sleep, facingRight: true) } else { pet.act([.stretch, .beg, .dance][part], facingRight: true) }
             }
             if cast.contains(where: { $0 === robot }) { robot.pose(part == 0 ? .idle : .dance, facingLeft: false) }
-            at(0.2, 0) { say(coach, ["Vươn vai nào! Hai tay lên cao!", "Một: duỗi lưng dài như em nè!"]) }
+            at(0.2, 0) { say(coach, ["Vươn vai nào! Hai tay lên cao!", "Một: duỗi lưng dài như \(me) nè!"]) }
             at(3.3, 1) { say(coach, ["Hai: xoay cổ. Đừng nghe tiếng rắc.", "Hai: hít vô... thở ra..."]) }
             at(4.9, 2) { if let cat, cast.count > 1, cat !== coach { say(cat, ["Tui tập môn ngủ.", "Zzz... một hai... zzz..."]) } }
             at(6.5, 3) { say(coach, ["Ba: lắc hông! Không ai nhìn đâu!", "Ba: quẩy lên cho giãn xương!"]) }
@@ -761,10 +763,10 @@ extension Party {
             count = 0
             enter(2)
         default:
-            let glass = CGPoint(x: spot.x, y: spot.y + (112 + 4 * wave(4, time)) * scale)
+            let glass = CGPoint(x: min(coach.position.x + 76 * unit, area.maxX + 20 * scale), y: coach.position.y + icon * 0.5 + 3 * scale * abs(wave(4, time)))
             toys = [Toy(kind: .water, position: glass, size: icon * 1.1)]
             for who in cast { who.celebrate(facingRight: true) }
-            at(0.1, 0) { say(coach, ["Xong! Giờ uống miếng nước nha sếp.", "Giỏi lắm! Thưởng sếp ly nước!"]) }
+            at(0.1, 0) { say(coach, ["Xong! Giờ uống miếng nước nha \(you).", "Giỏi lắm! Thưởng \(you) ly nước!"]) }
             if time > 3 { everyoneHadFun(0.12); finish() }
         }
     }
