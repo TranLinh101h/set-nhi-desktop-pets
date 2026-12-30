@@ -34,7 +34,7 @@ final class Party {
             case .magic: return "Ảo thuật"
             case .hiccup: return "Nấc cụt"
             case .copycat: return "Nhại"
-            case .drama: return "Ăn vạ"
+            case .drama: return "Giả xỉu"
             case .cool: return "Đeo kính"
             case .gym: return "Thể dục"
             case .hide: return "Trốn tìm"

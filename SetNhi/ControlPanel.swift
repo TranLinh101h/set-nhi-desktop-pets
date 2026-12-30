@@ -472,7 +472,7 @@ struct ControlPanel: View {
                     .help("Khi xem phim, trình chiếu hay đang dùng micro để họp, cả bọn nằm im trong góc.")
                 row("Né ô nhập liệu", $settings.makesWay)
                     .help(settings.canShoot ? "Cả bọn không đứng lên chỗ bạn gõ chữ. Chỉ hỏi vị trí ô, không đọc nội dung." : "Đang đoán theo chỗ bạn bấm chuột. Bật quyền Trợ năng thì né chính xác từng ô.")
-                row("Trốn khi chụp hình", $settings.hidesFromShots)
+                row("Né chụp hình", $settings.hidesFromShots)
                     .help("Mở công cụ chụp màn hình (⌘⇧4, ⌘⇧5) là cả bọn tàng hình, để ảnh sạch.")
                 row("Corgi theo chuột", $settings.follow)
                 row("Bắn chữ khi xoá", $settings.shootDeletes)
