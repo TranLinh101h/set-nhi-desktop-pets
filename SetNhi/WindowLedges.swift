@@ -4,9 +4,10 @@ import AppKit
 /// permission; titles and contents are never asked for.
 enum WindowLedges {
     /// Takes some milliseconds with many windows open, so call it off the main thread. `top`: upper edge of the main screen.
-    /// Also tells whether an app fills a whole screen.
-    static func current(minimum: CGFloat, top: CGFloat, screens: [CGRect] = []) -> (ledges: [Ledge], isFull: Bool) {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return ([], false) }
+    /// Also tells whether an app fills a whole screen, where the windows are, and where a search bar floats.
+    struct View { var ledges: [Ledge] = [], isFull = false, windows: [FieldMemory.Window] = [], bars: [CGRect] = [] }
+    static func current(minimum: CGFloat, top: CGFloat, screens: [CGRect] = []) -> View {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return View() }
         let own = ProcessInfo.processInfo.processIdentifier
         let windows: [(id: Int, frame: CGRect)] = list.compactMap { info in
             guard info[kCGWindowLayer as String] as? Int == 0, info[kCGWindowOwnerPID as String] as? Int32 != own,
@@ -23,7 +24,14 @@ enum WindowLedges {
                   let r = CGRect(dictionaryRepresentation: bounds) else { return nil }
             return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
         }
-        return (Ledge.visible(windows: windows, minimum: minimum), screens.contains { isFull($0, windows: windows.map(\.frame), bars: bars) })
+        // These are for typing and nothing else.
+        let searches: [CGRect] = list.compactMap { info in
+            guard let name = info[kCGWindowOwnerName as String] as? String, ["Spotlight", "Raycast", "Alfred"].contains(name), info[kCGWindowAlpha as String] as? Double ?? 1 > 0.1,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: bounds), r.width > 250, r.height > 36, r.height < 900 else { return nil }
+            return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
+        }
+        return View(ledges: Ledge.visible(windows: windows, minimum: minimum), isFull: screens.contains { isFull($0, windows: windows.map(\.frame), bars: bars) },
+                    windows: windows.map { FieldMemory.Window(id: $0.id, frame: $0.frame) }, bars: searches)
     }
 
     static func isFull(_ screen: CGRect, windows: [CGRect], bars: [CGRect]) -> Bool {

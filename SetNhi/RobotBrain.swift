@@ -27,6 +27,10 @@ final class RobotBrain: Drawable {
     var scale: CGFloat = 1
     var autoForms = true
     var areas: [CGRect] = []
+    /// Where the user types. `areas` already leaves them out; see keepClear.
+    var fields: [Field] = []
+    /// Running off a text field, shown faintly on the way.
+    private(set) var isDodging = false
     var ledges: [Ledge] = [] { didSet { followLedge(from: oldValue) } }
     var hour = 12
     var onSay: (String) -> Void = { _ in }
@@ -100,6 +104,7 @@ final class RobotBrain: Drawable {
     private(set) var inScene = false { didSet { if !inScene { push = .zero; hearts = nil } } }
     var hearts: Hearts?
     private var push = CGVector.zero
+    private var dodgedAt = -100.0
     /// Switched off on purpose, so that pets can be touched.
     var isInsulated = false
 
@@ -711,13 +716,31 @@ final class RobotBrain: Drawable {
     // MARK: Places
 
     private func usable(_ a: CGRect) -> CGRect {
-        let x = min(60 * scale, a.width / 3), top = min(100 * scale, a.height / 3)
-        return CGRect(x: a.minX + x, y: a.minY + 8, width: a.width - 2 * x, height: a.height - 8 - top)
+        Clearing.feet(in: a, scale: scale)
     }
 
     private func area(near p: CGPoint) -> CGRect? {
         func gap(_ r: CGRect) -> CGFloat { hypot(max(r.minX - p.x, 0, p.x - r.maxX), max(r.minY - p.y, 0, p.y - r.maxY)) }
         return areas.map(usable).min { gap($0) < gap($1) }
+    }
+
+    /// Whether he covers a text field right now.
+    var isInTheWay: Bool { !isHeld && Clearing.isCovering(fields, at: position, areas: areas, scale: scale) }
+
+    /// Call after everything that moves him: he never stays on a text field.
+    func keepClear(dt: Double) {
+        guard !fields.isEmpty, !isHeld, let out = Clearing.exit(from: position, fields: fields, areas: areas, scale: scale) else { isDodging = false; return }
+        let d = distance(out)
+        isDodging = d > 24 * unit
+        // Faster than he walks, but not so fast that he seems to vanish.
+        let step = min(1, 1_500 * unit * CGFloat(dt) / max(d, 1))
+        position = CGPoint(x: position.x + (out.x - position.x) * step, y: position.y + (out.y - position.y) * step)
+        perch = nil
+        if let g = goal, Clearing.isCovering(fields, at: g, areas: areas, scale: scale) { goal = nil; if !inScene { halt() } }
+        guard isDodging, !inScene, now - dodgedAt > 12 else { return }
+        dodgedAt = now
+        thought = "Né chỗ bạn gõ"
+        say(["Né né, chỗ gõ chữ!", "Xin lỗi, đứng nhầm chỗ!", "Nhường đường cho bàn phím!"].randomElement()!)
     }
 
     private func clamp(_ p: CGPoint, to r: CGRect) -> CGPoint { CGPoint(x: min(max(p.x, r.minX), r.maxX), y: min(max(p.y, r.minY), r.maxY)) }

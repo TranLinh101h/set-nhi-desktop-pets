@@ -79,7 +79,13 @@ class PetPanel: NSPanel {
             showFX(brain.fx)
             placeBubble(feet: feet)
         }
+        // On its way off a text field it does not hide what is there.
+        let alpha: CGFloat = brain.isDodging ? 0.3 : 1
+        if alphaValue != alpha { alphaValue = alpha }
     }
+
+    /// Text fields on the screen, which a bubble must not cover.
+    static var fields: [CGRect] = []
 
     /// Beginning of the names of this character's sheets.
     var sheetPrefix: String { "" }
@@ -171,6 +177,13 @@ class PetPanel: NSPanel {
             let half = bubble.size.width / 2 + 6
             shift = max(0, area.minX + half - feet.x) - max(0, feet.x + half - area.maxX)
             below = feet.y + tip + bubble.size.height + 4 > area.maxY
+        }
+        if !Self.fields.isEmpty {
+            func covers(_ below: Bool) -> Bool {
+                let r = CGRect(x: feet.x + shift - bubble.size.width / 2, y: below ? feet.y - 12 - bubble.size.height : feet.y + tip, width: bubble.size.width, height: bubble.size.height)
+                return Self.fields.contains { $0.intersects(r) }
+            }
+            if covers(below) { if covers(!below) { return bubble.hide() }; below.toggle() }
         }
         bubble.place(tip: CGPoint(x: frame.width / 2, y: groundY + (below ? -12 : tip)), shift: shift, below: below)
     }

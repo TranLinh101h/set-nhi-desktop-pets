@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 final class Settings: ObservableObject {
     static let sizes: [(title: String, scale: Double)] = [("Tí hon", 0.35), ("Bé", 0.5), ("Nhỏ", 0.75), ("Vừa", 1), ("To", 1.35), ("Siêu to", 1.8)]
-    private enum Key { static let scale = "scale", talk = "talk", autoForms = "autoForms", react = "react", remind = "remind", foes = "foes", breakEvery = "breakEvery", wins = "wins", shootDeletes = "shootDeletes", watchServers = "watchServers", robot = "robot", corgi = "corgi", cat = "cat", follow = "follow", beaten = "beaten", restful = "restful" }
+    private enum Key { static let scale = "scale", talk = "talk", autoForms = "autoForms", react = "react", remind = "remind", foes = "foes", breakEvery = "breakEvery", wins = "wins", shootDeletes = "shootDeletes", watchServers = "watchServers", robot = "robot", corgi = "corgi", cat = "cat", follow = "follow", beaten = "beaten", restful = "restful", makesWay = "makesWay" }
     private let defaults = UserDefaults.standard
 
     @Published var scale: Double { didSet { defaults.set(scale, forKey: Key.scale); onChange() } }
@@ -21,6 +21,8 @@ final class Settings: ObservableObject {
     @Published var beaten: Int { didSet { defaults.set(beaten, forKey: Key.beaten) } }
     /// Everybody lies still while something runs in full screen.
     @Published var restful: Bool { didSet { defaults.set(restful, forKey: Key.restful); onChange() } }
+    /// Nobody stands where the user types.
+    @Published var makesWay: Bool { didSet { defaults.set(makesWay, forKey: Key.makesWay); onChange() } }
     @Published var reminders: [Reminders.Item] = []
     @Published var shootDeletes: Bool { didSet { defaults.set(shootDeletes, forKey: Key.shootDeletes); onChange() } }
     @Published var watchServers: Bool { didSet { defaults.set(watchServers, forKey: Key.watchServers); onChange() } }
@@ -75,7 +77,7 @@ final class Settings: ObservableObject {
     var loginItem: (get: () -> Bool, set: (Bool) -> Void) = ({ false }, { _ in })
 
     init() {
-        defaults.register(defaults: [Key.scale: 1.0, Key.talk: true, Key.autoForms: true, Key.react: true, Key.remind: true, Key.foes: true, Key.shootDeletes: true, Key.watchServers: true, Key.robot: true, Key.corgi: true, Key.cat: true, Key.restful: true])
+        defaults.register(defaults: [Key.scale: 1.0, Key.talk: true, Key.autoForms: true, Key.react: true, Key.remind: true, Key.foes: true, Key.shootDeletes: true, Key.watchServers: true, Key.robot: true, Key.corgi: true, Key.cat: true, Key.restful: true, Key.makesWay: true])
         scale = defaults.double(forKey: Key.scale)
         talk = defaults.bool(forKey: Key.talk)
         autoForms = defaults.bool(forKey: Key.autoForms)
@@ -86,6 +88,7 @@ final class Settings: ObservableObject {
         wins = defaults.integer(forKey: Key.wins)
         beaten = defaults.integer(forKey: Key.beaten)
         restful = defaults.bool(forKey: Key.restful)
+        makesWay = defaults.bool(forKey: Key.makesWay)
         shootDeletes = defaults.bool(forKey: Key.shootDeletes)
         watchServers = defaults.bool(forKey: Key.watchServers)
         robot = defaults.bool(forKey: Key.robot)
@@ -460,6 +463,8 @@ struct ControlPanel: View {
                     .help("Bug và người máy tự xuất hiện, vài phút một lần.")
                 row("Im khi xem phim", $settings.restful)
                     .help("Khi xem phim hay trình chiếu, cả bọn nằm im trong góc.")
+                row("Né ô nhập liệu", $settings.makesWay)
+                    .help(settings.canShoot ? "Cả bọn không đứng lên chỗ bạn gõ chữ. Chỉ hỏi vị trí ô, không đọc nội dung." : "Đang đoán theo chỗ bạn bấm chuột. Bật quyền Trợ năng thì né chính xác từng ô.")
                 row("Corgi theo chuột", $settings.follow)
                 row("Bắn chữ khi xoá", $settings.shootDeletes)
                 row("Theo dõi server", $settings.watchServers)

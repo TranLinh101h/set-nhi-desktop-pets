@@ -62,7 +62,7 @@ final class Rogue: Drawable {
     var goal: CGPoint?
 
     let scale: CGFloat
-    private let area: CGRect
+    private var area: CGRect
     private var time = 0.0                      // in the current mood
     private var clock = 0.0
     private var pause = 0.8
@@ -86,6 +86,13 @@ final class Rogue: Drawable {
     var cell: SpriteCell {
         let act = mood == .attacking, bad = [.hurt, .dying, .stuck].contains(mood), count = act ? 12 : 8
         return SpriteCell(sheet: "bot_rogue\(kind.rawValue)_\(act ? "act" : bad ? "hit" : "move")", frames: count, rows: 1, row: 0, frame: Int(clock) % count, mirrored: facesLeft)
+    }
+
+    /// The room has changed, because the user types somewhere.
+    func move(into areas: [CGRect]) {
+        guard let next = areas.map({ Clearing.feet(in: $0, scale: scale * size) }).min(by: { Clearing.gap($0, position) < Clearing.gap($1, position) }) else { return }
+        area = next
+        goal = goal.map { Clearing.clamp($0, to: area) }
     }
 
     static func sheets(_ kind: Kind) -> [String] { ["move", "act", "hit"].map { "bot_rogue\(kind.rawValue)_\($0)" } }
@@ -135,6 +142,7 @@ final class Rogue: Drawable {
         time += dt
         clock += dt * (mood == .attacking ? 14 : mood == .fleeing ? 18 : 11)
         fx.tick(dt: dt)
+        if mood != .fleeing { position = Clearing.slide(position, into: area, by: 1_300 * unit * step) }
         if push != .zero {
             position.x += push.dx * step
             let drag = exp(-step * 5)
