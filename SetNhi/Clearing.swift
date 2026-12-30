@@ -101,7 +101,10 @@ enum Clearing {
     /// On the screen, but in none of the areas.
     private static func isCutOff(_ p: CGPoint, fields: [Field], areas: [CGRect], scale: CGFloat) -> Bool {
         guard !fields.isEmpty, let to = way(from: p, into: areas, scale: scale), hypot(to.x - p.x, to.y - p.y) > 24 * max(scale, 0.7) else { return false }
-        return (areas + fields.map(\.frame)).reduce(.null) { $0.union($1) }.contains(p)
+        var everything = CGRect.null
+        for r in areas { everything = everything.union(r) }
+        for f in fields { everything = everything.union(f.frame) }
+        return everything.contains(p)
     }
 
     /// The place itself, or the nearest one that is no field.
