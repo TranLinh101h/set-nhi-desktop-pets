@@ -26,18 +26,18 @@ enum Clearing {
     }
 
     /// The parts that stay empty: the fields, or only the line being written where a field fills the screen.
-    static func kept(screens: [CGRect], fields: [Field], scale: CGFloat) -> [CGRect] {
+    static func kept(screens: [CGRect], fields: [Field], scale: CGFloat) -> [Field] {
         screens.flatMap { split($0, fields: fields, scale: scale).kept }
     }
 
-    private static func split(_ screen: CGRect, fields: [Field], scale: CGFloat) -> (free: [CGRect], kept: [CGRect]) {
-        let here = fields.filter { $0.frame.intersects(screen) }, frames = here.map(\.frame)
+    private static func split(_ screen: CGRect, fields: [Field], scale: CGFloat) -> (free: [CGRect], kept: [Field]) {
+        let here = fields.filter { $0.frame.intersects(screen) }
         guard !here.isEmpty else { return ([screen], []) }
-        let whole = parts(of: screen, without: frames, scale: scale)
-        if let best = whole.first, area(best) > area(screen) * 0.1 { return (whole, frames) }
+        let whole = parts(of: screen, without: here.map(\.frame), scale: scale)
+        if let best = whole.first, area(best) > area(screen) * 0.1 { return (whole, here) }
         // Like a full-page editor: stay well away from the line being written.
-        let lines = here.map { line(in: $0, on: screen) }
-        let rest = parts(of: screen, without: lines, scale: scale)
+        let lines = here.map { Field(frame: line(in: $0, on: screen), caret: $0.caret) }
+        let rest = parts(of: screen, without: lines.map(\.frame), scale: scale)
         return rest.isEmpty ? ([screen], []) : (rest, lines)
     }
 
@@ -88,14 +88,16 @@ enum Clearing {
     static func clamp(_ p: CGPoint, to r: CGRect) -> CGPoint { CGPoint(x: min(max(p.x, r.minX), r.maxX), y: min(max(p.y, r.minY), r.maxY)) }
 
     /// The nearest place next to the fields for somebody who stands on one; nil when nothing is covered.
-    static func exit(from p: CGPoint, lift: CGFloat = 0, fields: [Field], areas: [CGRect], scale: CGFloat) -> CGPoint? {
-        guard isCovering(fields, at: p, lift: lift, areas: areas, scale: scale) else { return nil }
+    /// `squeezed`: also for somebody in a gap between two fields that is too narrow to live in.
+    static func exit(from p: CGPoint, lift: CGFloat = 0, fields: [Field], areas: [CGRect], scale: CGFloat, squeezed: Bool = false) -> CGPoint? {
+        let narrow = squeezed ? CGSize(width: 112 * scale + 34, height: 96 * scale + 34) : .zero
+        guard isCovering(fields, at: p, lift: lift, areas: areas, scale: scale, reach: narrow) else { return nil }
         return areas.map { clamp(p, to: feet(in: $0, scale: scale)) }.min { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }
     }
 
-    /// In a page-filling editor only the forbidden stretch counts, that is, whatever is outside all areas.
-    static func isCovering(_ fields: [Field], at p: CGPoint, lift: CGFloat = 0, areas: [CGRect], scale: CGFloat) -> Bool {
-        let body = body(at: p, lift: lift, scale: scale)
+    /// Next to a field, but in one of the areas, is fine.
+    static func isCovering(_ fields: [Field], at p: CGPoint, lift: CGFloat = 0, areas: [CGRect], scale: CGFloat, reach: CGSize = .zero) -> Bool {
+        let body = body(at: p, lift: lift, scale: scale).insetBy(dx: -reach.width, dy: -reach.height)
         return fields.contains { $0.frame.intersects(body) } && !areas.contains { feet(in: $0, scale: scale).insetBy(dx: -1, dy: -1).contains(p) }
     }
 

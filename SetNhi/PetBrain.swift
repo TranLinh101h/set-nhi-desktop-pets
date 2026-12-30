@@ -849,7 +849,7 @@ final class PetBrain {
     /// Call after everything that moves it. Whatever it is doing: it never stays on a text field.
     func keepClear(dt: Double) {
         guard !fields.isEmpty, !isHeld, curtain == nil, leap == nil || !isDodging,
-              let out = Clearing.exit(from: position, lift: perch == nil ? 0 : lift, fields: fields, areas: areas, scale: scale) else {
+              let out = Clearing.exit(from: position, lift: perch == nil ? 0 : lift, fields: fields, areas: areas, scale: scale, squeezed: !inScene && perch == nil && leap == nil) else {
             if isDodging, leap == nil { isDodging = false }
             return
         }

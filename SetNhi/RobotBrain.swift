@@ -730,7 +730,7 @@ final class RobotBrain: Drawable {
 
     /// Call after everything that moves him: he never stays on a text field.
     func keepClear(dt: Double) {
-        guard !fields.isEmpty, !isHeld, let out = Clearing.exit(from: position, fields: fields, areas: areas, scale: scale) else { isDodging = false; return }
+        guard !fields.isEmpty, !isHeld, let out = Clearing.exit(from: position, fields: fields, areas: areas, scale: scale, squeezed: !inScene && perch == nil) else { isDodging = false; return }
         let d = distance(out)
         isDodging = d > 24 * unit
         // Faster than he walks, but not so fast that he seems to vanish.

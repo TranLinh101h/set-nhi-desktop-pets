@@ -41,8 +41,9 @@ enum ClearCheck {
         /// What the app does when the fields change.
         func clear(_ fields: [Field]) {
             let areas = Clearing.areas(screens: [screen], fields: fields, scale: scale)
-            robot.areas = areas; robot.fields = fields
-            for p in [dog, cat] { p.areas = areas; p.fields = fields }
+            let kept = Clearing.kept(screens: [screen], fields: fields, scale: scale)
+            robot.areas = areas; robot.fields = kept
+            for p in [dog, cat] { p.areas = areas; p.fields = kept }
             if [dog, cat].contains(where: { $0.inScene && $0.isInTheWay }) || (robot.inScene && robot.isInTheWay) { director.clear() }
             battle.rogue?.move(into: areas); robot.foe?.move(into: areas)
             grace = 1.2
@@ -105,7 +106,7 @@ enum ClearCheck {
         expect(Clearing.areas(screens: [screen], fields: [], scale: 1) == [screen], "changes the screen without fields")
         // What a speech bubble keeps off: the fields, or the line being written where a page fills the screen.
         for (name, fields) in layouts {
-            let kept = Clearing.kept(screens: [screen], fields: fields, scale: 0.5), areas = Clearing.areas(screens: [screen], fields: fields, scale: 0.5)
+            let kept = Clearing.kept(screens: [screen], fields: fields, scale: 0.5).map(\.frame), areas = Clearing.areas(screens: [screen], fields: fields, scale: 0.5)
             expect(kept.count == fields.count && !areas.contains { a in kept.contains { $0.insetBy(dx: 1, dy: 1).intersects(a) } }, "\(name): keeps \(kept)")
             expect(name == "editor" ? kept[0].height < 400 && kept[0].contains(CGPoint(x: 500, y: 430)) : kept == fields.map(\.frame), "\(name): keeps the wrong part \(kept)")
         }
@@ -166,9 +167,11 @@ enum ClearCheck {
             }
             expect(w.longest < 0.05, "dropped x\(scale): \(w.culprit) \(w.longest), the way: \(way.joined(separator: " > "))")
         } }
+        // Nobody stays in the gap between two fields
+        let gap = World(scale: 0.35); gap.dog.place(at: CGPoint(x: 667, y: 249)); gap.clear(layouts.first { $0.0 == "form" }!.1); gap.run(1.5); expect(!(480...960).contains(gap.dog.position.x) || !(190...610).contains(gap.dog.position.y), "stays in the gap: \(gap.dog.position)")
         // Runs its figure of eight beside a field, and not across it
         for scale in scales { for (name, fields) in layouts where name != "editor" { for x in stride(from: 100, to: 1400, by: 260) as StrideTo<CGFloat> {
-            let w = World(scale: scale); w.clear(fields); w.run(0.2); let start = Clearing.exit(from: CGPoint(x: x, y: 170), fields: fields, areas: w.dog.areas, scale: scale) ?? CGPoint(x: x, y: 170)
+            let w = World(scale: scale); w.clear(fields); w.run(1.5); let start = Clearing.exit(from: CGPoint(x: x, y: 170), fields: fields, areas: w.dog.areas, scale: scale) ?? CGPoint(x: x, y: 170)
             w.dog.place(at: start); w.dog.perform(.zoomies); w.grace = 0; w.run(4); expect(w.longest < 0.05, "zoomies by \(name) x\(scale) from \(start): \(w.culprit) \(w.longest)")
         } } }
         // Goes on sleeping next to the field
