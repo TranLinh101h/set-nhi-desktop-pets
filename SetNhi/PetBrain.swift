@@ -846,6 +846,9 @@ final class PetBrain {
     /// Whether it covers a text field right now.
     var isInTheWay: Bool { !isHeld && curtain == nil && Clearing.isCovering(fields, at: position, lift: lift, areas: areas, scale: scale) }
 
+    /// The same, or stuck in a narrow gap between two of them.
+    var isMisplaced: Bool { !isHeld && curtain == nil && perch == nil && Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, squeezed: true) != nil }
+
     /// Call after everything that moves it. Whatever it is doing: it never stays on a text field.
     func keepClear(dt: Double) {
         // On its way out already, unless a field has just appeared where it wants to land.
@@ -947,7 +950,8 @@ final class PetBrain {
 
     /// Plays an animation on the spot until told otherwise.
     func act(_ next: Anim, facingRight: Bool, at point: CGPoint? = nil) {
-        if let point { position = point }
+        // A show does not go across a text field either.
+        if let point { position = curtain == nil ? Clearing.beside(point, lift: lift, fields: fields, areas: areas, scale: scale) : point }
         if isMoving { halt() }
         trickMirrored = !facingRight
         if next.isDirectional { direction = facingRight ? 2 : 14 }
@@ -1677,7 +1681,7 @@ final class PetBrain {
                 next.y = min(max(next.y, min(home.minY, trickOrigin.y)), max(home.maxY, trickOrigin.y))
             }
             // The same goes for text fields.
-            if let out = Clearing.exit(from: next, fields: fields, areas: areas, scale: scale) { next = out }
+            next = Clearing.beside(next, fields: fields, areas: areas, scale: scale)
             if step > 0 { velocity = CGVector(dx: (next.x - position.x) / step, dy: (next.y - position.y) / step) }
             if hypot(velocity.dx, velocity.dy) > 1 { direction = Self.direction(dx: velocity.dx, dy: velocity.dy) }
             position = next

@@ -175,7 +175,7 @@ final class RobotBrain: Drawable {
     /// Repeats an animation on the spot until told otherwise.
     func pose(_ next: RobotAnim, facingLeft: Bool, at point: CGPoint? = nil, lift height: CGFloat = 0) {
         if goal != nil { halt() }
-        if let point { position = point }
+        if let point { position = Clearing.beside(point, fields: fields, areas: areas, scale: scale) }
         lift = height
         facesLeft = facingLeft
         // The warriors have no dance of their own.
@@ -727,6 +727,8 @@ final class RobotBrain: Drawable {
 
     /// Whether he covers a text field right now.
     var isInTheWay: Bool { !isHeld && Clearing.isCovering(fields, at: position, areas: areas, scale: scale) }
+
+    var isMisplaced: Bool { !isHeld && perch == nil && Clearing.exit(from: position, fields: fields, areas: areas, scale: scale, squeezed: true) != nil }
 
     /// Call after everything that moves him: he never stays on a text field.
     func keepClear(dt: Double) {

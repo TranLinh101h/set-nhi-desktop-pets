@@ -95,6 +95,11 @@ enum Clearing {
         return areas.map { clamp(p, to: feet(in: $0, scale: scale)) }.min { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }
     }
 
+    /// The place itself, or the nearest one that is no field.
+    static func beside(_ p: CGPoint, lift: CGFloat = 0, fields: [Field], areas: [CGRect], scale: CGFloat) -> CGPoint {
+        exit(from: p, lift: lift, fields: fields, areas: areas, scale: scale) ?? p
+    }
+
     /// Next to a field, but in one of the areas, is fine.
     static func isCovering(_ fields: [Field], at p: CGPoint, lift: CGFloat = 0, areas: [CGRect], scale: CGFloat, reach: CGSize = .zero) -> Bool {
         let body = body(at: p, lift: lift, scale: scale).insetBy(dx: -reach.width, dy: -reach.height)

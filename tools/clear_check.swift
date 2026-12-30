@@ -44,7 +44,7 @@ enum ClearCheck {
             let kept = Clearing.kept(screens: [screen], fields: fields, scale: scale)
             robot.areas = areas; robot.fields = kept
             for p in [dog, cat] { p.areas = areas; p.fields = kept }
-            if [dog, cat].contains(where: { $0.inScene && $0.isInTheWay }) || (robot.inScene && robot.isInTheWay) { director.clear() }
+            if [dog, cat].contains(where: { $0.inScene && $0.isMisplaced }) || (robot.inScene && robot.isMisplaced) { director.clear() }
             battle.rogue?.move(into: areas); robot.foe?.move(into: areas)
             grace = 1.2
         }

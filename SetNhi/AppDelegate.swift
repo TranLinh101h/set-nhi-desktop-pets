@@ -429,7 +429,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         playtime?.ball.areas = areas
         PetPanel.fields = kept.map(\.frame)
         // A show in that place is over; the others go on.
-        if pets.contains(where: { $0.brain.inScene && $0.brain.isInTheWay }) || (brain.inScene && brain.isInTheWay) { director.clear() }
+        if pets.contains(where: { $0.brain.inScene && $0.brain.isMisplaced }) || (brain.inScene && brain.isMisplaced) { director.clear() }
         battle.rogue?.move(into: areas)
         brain.foe?.move(into: areas)
         setFast(true)
