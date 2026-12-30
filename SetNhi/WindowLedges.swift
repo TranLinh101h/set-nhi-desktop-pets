@@ -31,7 +31,13 @@ enum WindowLedges {
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: bounds), r.width > 250, r.height > 36, r.height < 900 else { return nil }
             return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
         }
-        let isCapturing = list.contains { $0[kCGWindowOwnerName as String] as? String == "screencaptureui" }
+        // The veil for picking a part of the screen; the thumbnail that stays in the corner afterwards lies much lower.
+        let isCapturing = list.contains { info in
+            guard let layer = info[kCGWindowLayer as String] as? Int, layer > 100, let pid = info[kCGWindowOwnerPID as String] as? Int32, pid != own else { return false }
+            // The name is translated on some systems, the identifier never is.
+            let names = [info[kCGWindowOwnerName as String] as? String, NSRunningApplication(processIdentifier: pid)?.bundleIdentifier].compactMap { $0?.lowercased() }
+            return names.contains { $0.contains("screencapture") || $0.contains("screenshot") }
+        }
         return View(ledges: Ledge.visible(windows: windows, minimum: minimum), isFull: screens.contains { isFull($0, windows: windows.map(\.frame), bars: bars) },
                     windows: windows.map { FieldMemory.Window(id: $0.id, frame: $0.frame) }, bars: searches, isCapturing: isCapturing)
     }
