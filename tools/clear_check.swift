@@ -166,6 +166,11 @@ enum ClearCheck {
             }
             expect(w.longest < 0.05, "dropped x\(scale): \(w.culprit) \(w.longest), the way: \(way.joined(separator: " > "))")
         } }
+        // Runs its figure of eight beside a field, and not across it
+        for scale in scales { for (name, fields) in layouts where name != "editor" { for x in stride(from: 100, to: 1400, by: 260) as StrideTo<CGFloat> {
+            let w = World(scale: scale); w.clear(fields); w.run(0.2); let start = Clearing.exit(from: CGPoint(x: x, y: 170), fields: fields, areas: w.dog.areas, scale: scale) ?? CGPoint(x: x, y: 170)
+            w.dog.place(at: start); w.dog.perform(.zoomies); w.grace = 0; w.run(4); expect(w.longest < 0.05, "zoomies by \(name) x\(scale) from \(start): \(w.culprit) \(w.longest)")
+        } } }
         // Goes on sleeping next to the field
         var slept = 0
         for _ in 0..<10 {

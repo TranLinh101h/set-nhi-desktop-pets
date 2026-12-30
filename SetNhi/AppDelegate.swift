@@ -691,9 +691,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let now = CACurrentMediaTime(), mouse = NSEvent.mouseLocation, buttons = NSEvent.pressedMouseButtons
         watcher.poll(now: now)
         if now >= ledgesAt {
-            // More often while a window is dragged, with somebody on it or a text field in it.
+            // More often while a window is dragged, with somebody on it or a text field in it, and while a search bar unfolds.
             let isRiding = brain.perch != nil || pets.contains { $0.brain.perch != nil }
-            ledgesAt = now + (isRiding ? 0.05 : buttons & 1 != 0 && !inputs.fields.isEmpty ? 0.12 : 0.7)
+            ledgesAt = now + (isRiding ? 0.05 : buttons & 1 != 0 && !inputs.fields.isEmpty ? 0.12 : inputs.bars.isEmpty ? 0.7 : 0.2)
             findLedges()
         }
         if now >= hourAt {

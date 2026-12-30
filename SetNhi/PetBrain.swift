@@ -1672,6 +1672,8 @@ final class PetBrain {
                 next.x = min(max(next.x, min(home.minX, trickOrigin.x)), max(home.maxX, trickOrigin.x))
                 next.y = min(max(next.y, min(home.minY, trickOrigin.y)), max(home.maxY, trickOrigin.y))
             }
+            // The same goes for text fields.
+            if let out = Clearing.exit(from: next, fields: fields, areas: areas, scale: scale) { next = out }
             if step > 0 { velocity = CGVector(dx: (next.x - position.x) / step, dy: (next.y - position.y) / step) }
             if hypot(velocity.dx, velocity.dy) > 1 { direction = Self.direction(dx: velocity.dx, dy: velocity.dy) }
             position = next

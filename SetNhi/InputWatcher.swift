@@ -15,7 +15,7 @@ final class InputWatcher {
 
     private var memory = FieldMemory()
     private var windows: [FieldMemory.Window] = []
-    private var bars: [CGRect] = []             // Spotlight and the like: a field and little else
+    private(set) var bars: [CGRect] = []  // Spotlight and the like: a field and little else
     private var monitor: Any?
     private var isAsking = false, asksAgain = false
     private var scannedAt: [Int: Double] = [:]
@@ -172,23 +172,26 @@ enum FieldFinder {
         guard var frame = Caret.frame(element), frame.width > 4, frame.height > 4 else { return nil }
         let inner = frame
         var next = element, isNative = false
-        for _ in 0..<7 {
+        for step in 0..<12 {
             guard let up = Caret.value(next, kAXParentAttribute), CFGetTypeID(up) == AXUIElementGetTypeID() else { break }
             next = up as! AXUIElement
+            let role = Caret.value(next, kAXRoleAttribute) as? String
+            // Whatever comes above a web page belongs to the browser.
+            if role == "AXWebArea" { break }
             guard let outer = Caret.frame(next), outer.width > 4, outer.height > 4 else { continue }
-            if Caret.value(next, kAXRoleAttribute) as? String == "AXScrollArea" {
+            if role == "AXScrollArea" {
                 // A long text is only visible in part.
                 isNative = true
                 let seen = frame.intersection(outer)
                 if !seen.isNull, seen.height > 8 { frame = seen }
                 continue
             }
-            guard outer.insetBy(dx: -2, dy: -2).contains(frame), outer.width <= inner.width + 240, outer.height <= min(inner.height, frame.height) + 130, outer.height < 380 else { continue }
+            guard step < 7, outer.insetBy(dx: -2, dy: -2).contains(frame), outer.width <= inner.width + 240, outer.height <= min(inner.height, frame.height) + 130, outer.height < 380 else { continue }
             frame = outer
         }
         // Web pages keep quiet about the box they draw around a message, with its row of buttons below.
-        if frame == inner, !isNative, inner.height < 260, inner.width > 220, Caret.value(element, kAXRoleAttribute) as? String == "AXTextArea" {
-            frame = CGRect(x: inner.minX - 10, y: inner.minY - 8, width: inner.width + 20, height: inner.height + 58)
+        if !isNative, frame.height < inner.height + 24, inner.height < 260, inner.width > 220, Caret.value(element, kAXRoleAttribute) as? String == "AXTextArea" {
+            frame = frame.union(CGRect(x: inner.minX - 10, y: inner.minY - 8, width: inner.width + 20, height: inner.height + 58))
         }
         return Caret.onDesk(frame.insetBy(dx: -8, dy: -8), desk)
     }
