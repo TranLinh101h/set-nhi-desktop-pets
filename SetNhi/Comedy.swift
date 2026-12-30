@@ -21,7 +21,7 @@ extension Party {
     }
 
     private var actors: [PetBrain] { cast.compactMap { $0 as? PetBrain } }
-    private var hasRobot: Bool { cast.contains { $0 === robot } }
+    private var robotPlays: Bool { cast.contains { $0 === robot } }
     private var icon: CGFloat { 40 * max(scale, 0.6) }
 
     /// A place for a group of this width that fits into the free part of the screen.
@@ -50,7 +50,7 @@ extension Party {
 
     private func meeting() {
         let pets = actors
-        guard hasRobot, let sleeper = pets.last else { return finish() }
+        guard robotPlays, let sleeper = pets.last else { return finish() }
         let topic = Self.agenda[act % Self.agenda.count], talkers = pets.map { pet in (pet, pet.mind.species == .cat ? topic.cat : topic.dog) }
         if step == 0 {
             if count == 0 {
@@ -160,7 +160,7 @@ extension Party {
     // MARK: The skipping rope
 
     private func skip(dt: Double) {
-        guard hasRobot, let dog, let cat else { return finish() }
+        guard robotPlays, let dog, let cat else { return finish() }
         let gap = 104 * scale
         if step == 0 {
             if count == 0 {
@@ -249,16 +249,16 @@ extension Party {
             if count == 0 {
                 count = 1
                 spot = middle(width: 420 * unit, near: first.position)
-                let source: CGPoint = hasRobot ? CGPoint(x: spot.x, y: spot.y + 40 * scale) : CGPoint(x: spot.x + 30 * scale, y: spot.y + 260 * scale)
+                let source: CGPoint = robotPlays ? CGPoint(x: spot.x, y: spot.y + 40 * scale) : CGPoint(x: spot.x + 30 * scale, y: spot.y + 260 * scale)
                 from = source
-                if hasRobot { say(robot, ["Chuối ngon ghê. Vỏ để... đây.", "Ăn xong rồi, vứt đại vậy."]) }
+                if robotPlays { say(robot, ["Chuối ngon ghê. Vỏ để... đây.", "Ăn xong rồi, vứt đại vậy."]) }
             }
             var places: [(who: Performer, at: CGPoint)] = [(first, CGPoint(x: spot.x - 185 * unit, y: spot.y))]
             if second !== first { places.append((second, CGPoint(x: spot.x + 150 * unit, y: spot.y + 24 * scale))) }
-            if hasRobot { places.append((robot, CGPoint(x: spot.x + 30 * unit, y: spot.y + 6 * scale))) }
+            if robotPlays { places.append((robot, CGPoint(x: spot.x + 30 * unit, y: spot.y + 6 * scale))) }
             guard gather(places, speed: 380) else { return }
-            from = hasRobot ? CGPoint(x: robot.position.x, y: robot.position.y + 44 * scale) : from
-            if hasRobot { robot.head(to: clamp(CGPoint(x: spot.x + 205 * unit, y: spot.y + 60 * scale)), speed: 200 * unit) }
+            from = robotPlays ? CGPoint(x: robot.position.x, y: robot.position.y + 44 * scale) : from
+            if robotPlays { robot.head(to: clamp(CGPoint(x: spot.x + 205 * unit, y: spot.y + 60 * scale)), speed: 200 * unit) }
             enter(1)
         case 1:
             // It comes down where somebody is going to walk.
@@ -275,7 +275,7 @@ extension Party {
             let who = step == 2 ? first : second
             peel(spot)
             who.head(to: CGPoint(x: spot.x + (who.position.x < spot.x ? 60 : -60) * scale, y: spot.y), speed: 170 * unit)
-            if !hasRobot || !robot.isMoving, hasRobot { robot.pose(.idle, facingLeft: true) }
+            if !robotPlays || !robot.isMoving, robotPlays { robot.pose(.idle, facingLeft: true) }
             every(0.5) { who.pop(.note, size: 18) }
             guard abs(who.position.x - spot.x) < 14 * unit || time > 5 else { return }
             let side: CGFloat = who.direction <= 8 ? 1 : -1
@@ -292,8 +292,9 @@ extension Party {
             let who = step == 3 ? first : second, p = CGFloat(min(time / 0.9, 1)), next = clamp(CGPoint(x: spot.x + pull * (step == 3 ? 60 : 30) * unit, y: spot.y))
             who.act(time < 1 ? .tumble : .dizzy, facingRight: pull > 0)
             peel(CGPoint(x: spot.x + (next.x - spot.x) * p, y: spot.y + 150 * scale * 4 * p * (1 - p)), 14 * p)
-            let other: Performer? = step == 3 ? (second === first ? (hasRobot ? robot : nil) : second) : first === second ? nil : first
-            if let pet = other as? PetBrain { pet.act(time > 0.7 ? .roll : .shock, facingRight: pull < 0) } else if hasRobot { robot.pose(time > 0.7 ? .dance : .idle, facingLeft: true) }
+            let machine: Performer? = robotPlays ? robot : nil
+            let other: Performer? = first === second ? (step == 3 ? machine : nil) : step == 3 ? second : first
+            if let pet = other as? PetBrain { pet.act(time > 0.7 ? .roll : .shock, facingRight: pull < 0) } else if robotPlays { robot.pose(time > 0.7 ? .dance : .idle, facingLeft: true) }
             at(1.1, 0) { if let other { say(other, step == 3 ? ["HÁ HÁ HÁ! Coi kìa!", "Đường rộng vậy mà cũng đạp trúng!", "Quay chậm lại coi! Há há!"] : ["HÁ HÁ! Nghiệp tới nhanh ghê!", "Cười người hôm trước, hôm sau người cười!"]) } }
             at(2.6, 1) { if step == 3 { say(who, second === first ? ["Ai để vỏ chuối ở đây?!"] : ["Cười gì? Bữa sau tới lượt!", "Em... em lau nhà bằng lưng đó!"]) } else { say(who, ["Tui... cố ý trượt cho duyên.", "Không ai thấy gì hết nha."]) } }
             guard time > (step == 3 ? 4 : 4.2) else { return }
@@ -448,7 +449,7 @@ extension Party {
     // MARK: Magic
 
     private func magic() {
-        guard hasRobot, let star = actors.first else { return finish() }
+        guard robotPlays, let star = actors.first else { return finish() }
         let audience = actors.count > 1 ? actors[1] : nil, size = icon * 1.3
         switch step {
         case 0:
@@ -520,7 +521,7 @@ extension Party {
     private func hiccup() {
         let pets = actors
         guard let sick = pets.first else { return finish() }
-        let doctor: Performer? = pets.count > 1 ? pets[1] : hasRobot ? robot : nil
+        let doctor: Performer? = pets.count > 1 ? pets[1] : robotPlays ? robot : nil
         func attend(_ next: Anim, _ pose: RobotAnim = .idle) { if let pet = doctor as? PetBrain { pet.act(next, facingRight: sick.position.x > pet.position.x) } else if doctor != nil { robot.pose(pose, facingLeft: sick.position.x < robot.position.x) } }
         /// A little hop with every one.
         func hop(_ who: PetBrain, every interval: Double) {
