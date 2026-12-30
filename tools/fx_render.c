@@ -1,7 +1,7 @@
 // Bakes fx.png: one row of sticker-style effect icons, drawn from 2D signed distance fields so that
 // macOS and Windows show the same art (Windows cannot draw colour emoji in GDI+/WPF).
-// Build: cc -O2 fx_render.c -o fx_render -lm -lz      Usage: fx_render <out.png> [more]
-// "more" bakes fx_more.png, icons that only the Mac app uses: fx.png is shared with Windows and never changes.
+// Build: cc -O2 fx_render.c -o fx_render -lm -lz      Usage: fx_render <out.png> [more|fun]
+// "more" and "fun" bake fx_more.png and fx_fun.png, icons that only the Mac app uses: fx.png is shared with Windows and never changes.
 // Order must match FXKind in SetNhi/FX.swift and windows/src/Fx.cs.
 #include <math.h>
 #include "png_out.h"
@@ -67,10 +67,36 @@ static Px more(int k,float x,float y){Px p;
   default:{float r=len(x,y),a=atan2f(y,x);float d=9;for(int i=0;i<10;i++){float q=i*.6283185f;d=fminf(d,seg(x,y,cosf(q)*.30f,sinf(q)*.30f,cosf(q)*.70f,sinf(q)*.70f)-.055f);}p=C(d,1,.55f,.25f);int s=(int)floorf((a+3.1416f+.314f)/.6283185f);if(s&1){p.r=1;p.g=.85f;p.b=.35f;}(void)r;return p;} // firework
   }
 }
+#define FUN 11
+static Px fun(int k,float x,float y){Px p;
+  switch(k){
+  case 0:{float d=9;for(int i=0;i<3;i++){float a=-2.62f+1.05f*i+(i==1?0:0),cx=0,cy=.12f,ex=cosf(a)*.66f,ey=cy+sinf(a)*.56f,mx=cosf(a)*.34f,my=cy+sinf(a)*.10f+.02f;d=fminf(d,fminf(seg(x,y,cx,cy,mx,my)-.15f,seg(x,y,mx,my,ex,ey)-.115f));}
+    d=smin(d,seg(x,y,0,.10f,.02f,.50f)-.15f,.10f);p=C(d,1,.84f,.26f);for(int i=0;i<3;i++){float a=-2.62f+1.05f*i,ex=cosf(a)*.66f,ey=.12f+sinf(a)*.56f;over(&p,len(x-ex,y-ey)-.09f,.50f,.33f,.18f);}
+    over(&p,box(x-.02f,y-.62f,.13f,.09f,.03f),.50f,.33f,.18f);over(&p,seg(x,y,-.03f,.10f,-.02f,.40f)-.03f,1,.95f,.66f);over(&p,seg(x,y,-.16f,-.0f,-.40f,-.12f)-.028f,1,.95f,.66f);return p;}                     // banana peel
+  case 1:{float d=smin(smin(len(x+.42f,y+.02f)-.30f,len(x-.42f,y-.0f)-.28f,.10f),smin(len(x+.10f,y-.24f)-.40f,len(x-.22f,y-.16f)-.30f,.08f),.08f);d=smin(d,box(x,y+.14f,.62f,.16f,.15f),.08f);p=C(d,.52f,.57f,.70f);          // rain cloud
+    over(&p,len(x+.18f,y-.34f)-.18f,.66f,.71f,.83f);over(&p,len(fabsf(x)-.17f,(y-.02f)*.85f)-.055f,.20f,.20f,.30f);over(&p,fabsf(len(x,y+.22f)-.11f)-.026f+(y+.16f<0?9:0),.20f,.20f,.30f);return p;}
+  case 2:{float d=box(x,y+.06f,.70f,.44f,.13f);d=fminf(d,box(x+.02f,y-.42f,.26f,.13f,.06f));d=fminf(d,box(x-.48f,y-.42f,.12f,.07f,.04f));p=C(d,.32f,.35f,.46f);over(&p,y+.30f,.24f,.26f,.36f);                            // camera
+    over(&p,len(x,y+.05f)-.33f,.93f,.94f,.98f);over(&p,len(x,y+.05f)-.255f,.16f,.20f,.32f);over(&p,len(x,y+.05f)-.165f,.36f,.62f,.90f);over(&p,len(x+.09f,y-.04f)-.07f,1,1,1);over(&p,box(x+.02f,y-.42f,.17f,.065f,.03f),1,.95f,.70f);over(&p,len(x-.55f,y-.24f)-.065f,.98f,.36f,.34f);return p;}
+  case 3:{float w=.36f+.07f*(y+.1f);float d=box(x,y-.12f,w,.52f,.05f);d=fminf(d,len(x*.46f,(y+.42f)*1.55f)-.36f);p=C(d,.20f,.19f,.30f);over(&p,box(x,y+.22f,.70f,.095f,.02f)+(fabsf(x)>w?9:0),.92f,.28f,.34f);                      // magician's hat
+    over(&p,seg(x,y,-.20f,.02f,-.24f,.48f)-.035f,.40f,.38f,.56f);return p;}
+  case 4:{float ax=fabsf(x);float d=box(ax-.41f,y+.04f,.35f,.24f,.10f);d=fminf(d,box(x,y-.12f,.78f,.075f,.03f));p=C(d,.09f,.09f,.13f);p.plain=2;for(int i=0;i<2;i++){float u=ax-.41f-.0f,b=u-y*.6f-(i?.16f:.02f);if(x<0){u=-(ax-.41f);b=u-y*.6f-(i?.16f:.02f);}
+      over(&p,fmaxf(fabsf(b)-(i?.025f:.05f),box(ax-.41f,y+.05f,.28f,.17f,.07f)),.62f,.68f,.82f);}return p;}                                                                                                                      // sunglasses
+  case 5:{float w=.36f+.09f*y;float d=box(x,y+.02f,w+.03f,.66f,.08f);p=C(d,.90f,.97f,1);over(&p,fmaxf(box(x,y+.10f,w-.035f,.50f,.05f),y-.26f-.03f*sinf(x*12.f)),.36f,.72f,.98f);over(&p,fmaxf(box(x,y+.10f,w-.035f,.50f,.05f),fabsf(y-.24f-.03f*sinf(x*12.f))-.035f),.66f,.88f,1);
+    over(&p,seg(x,y,-.20f,-.34f,-.25f,.40f)-.032f,1,1,1);over(&p,len(x-.12f,y+.18f)-.05f,.80f,.94f,1);over(&p,len(x-.02f,y+.36f)-.035f,.80f,.94f,1);return p;}                                                                     // a glass of water
+  case 6:{float yy=y+.40f,r=len(x,yy),a=fabsf(atan2f(x,yy)),d=9;for(int i=0;i<3;i++)d=fminf(d,fabsf(r-.30f-.31f*i)-.085f);if(a>.78f)d=fmaxf(d,(a-.78f)*r);d=fminf(d,len(x,yy)-.115f);p=C(fminf(d,seg(x,y,-.52f,.56f,.52f,-.56f)-.10f),.62f,.68f,.78f);          // no Wi-Fi
+    over(&p,seg(x,y,-.52f,.56f,.52f,-.56f)-.085f,.96f,.32f,.34f);return p;}
+  case 7:{p=C(fminf(box(x,y+.06f,.50f,.62f,.08f),box(x,y-.58f,.20f,.12f,.05f)),.72f,.50f,.32f);over(&p,box(x,y+.08f,.40f,.52f,.03f),1,.99f,.95f);for(int i=0;i<3;i++){over(&p,box(x+.24f,y-.18f+.26f*i,.065f,.065f,.02f),i<2?.40f:.80f,i<2?.78f:.84f,i<2?.46f:.90f);over(&p,seg(x,y,-.08f,.18f-.26f*i,.27f,.18f-.26f*i)-.035f,.60f,.66f,.80f);}
+    over(&p,box(x,y-.56f,.13f,.055f,.03f),.86f,.89f,.95f);return p;}                                                                                                                                                             // agenda
+  case 8:{float d=box(x,y-.08f,.72f,.40f,.30f);float t[6]={-.30f,-.22f,-.02f,-.28f,-.34f,-.66f};d=fminf(d,poly(x,y,t,3)-.03f);p=C(d,1,1,1);for(int i=-1;i<2;i++)over(&p,len(x-.34f*i,y-.08f)-.105f,.42f,.44f,.56f);return p;}  // an awkward silence
+  case 9:{float q[6]={-.62f,-.66f,-.34f,.16f,.14f,-.32f};p=C(poly(x,y,q,3)-.06f,1,.80f,.28f);for(int i=0;i<3;i++)over(&p,fabsf((x+y)*.7071f+.72f-.26f*i)-.05f,.96f,.36f,.46f);float d=p.d;static const float c[9][3]={{.20f,.20f,.09f},{.52f,.06f,.08f},{.06f,.56f,.08f},{.52f,.48f,.10f},{.32f,.72f,.06f},{.74f,.28f,.06f},{-.12f,.66f,.06f},{.36f,.36f,.05f},{.70f,-.10f,.06f}};
+    for(int i=0;i<9;i++){float e=len(x-c[i][0],y-c[i][1])-c[i][2];if(e<d){d=e;p.d=e;p.r=i%3==0?.40f:i%3==1?1:.36f;p.g=i%3==0?.72f:i%3==1?.50f:.82f;p.b=i%3==0?1:i%3==1?.62f:.50f;}}return p;}                                          // party popper
+  default:{float q[14]={-.70f,-.44f,-.70f,.34f,-.36f,.0f,0,.52f,.36f,.0f,.70f,.34f,.70f,-.44f};p=C(poly(x,y,q,7)-.07f,1,.80f,.26f);over(&p,box(x,y+.38f,.80f,.09f,.02f),.96f,.62f,.18f);over(&p,len(x,y+.10f)-.10f,.95f,.34f,.38f);over(&p,len(fabsf(x)-.44f,y+.16f)-.075f,.40f,.70f,1);return p;} // crown
+  }
+}
 int main(int c,char**v){
-  if(c<2)return 1;const int extra=c>2,KINDS_=extra?MORE:KINDS;int W=CELL*KINDS_;unsigned char*out=calloc(W*CELL,4);const float u=2.f/CELL,r1=2.6f*u,r2=6.0f*u;
+  if(c<2)return 1;const int extra=c<3?0:v[2][0]=='f'?2:1,KINDS_=extra==2?FUN:extra?MORE:KINDS;int W=CELL*KINDS_;unsigned char*out=calloc(W*CELL,4);const float u=2.f/CELL,r1=2.6f*u,r2=6.0f*u;
   for(int k=0;k<KINDS_;k++)for(int y=0;y<CELL;y++)for(int x=0;x<CELL;x++){float s[4]={0};
-    for(int j=0;j<SS;j++)for(int i=0;i<SS;i++){float X=((x+(i+.5f)/SS)*u-1)*1.12f,Y=(1-(y+(j+.5f)/SS)*u)*1.12f;Px p=extra?more(k,X,Y):shape(k,X,Y);float q[4]={p.r,p.g,p.b,0};
+    for(int j=0;j<SS;j++)for(int i=0;i<SS;i++){float X=((x+(i+.5f)/SS)*u-1)*1.12f,Y=(1-(y+(j+.5f)/SS)*u)*1.12f;Px p=extra==2?fun(k,X,Y):extra?more(k,X,Y):shape(k,X,Y);float q[4]={p.r,p.g,p.b,0};
       if(p.d<0){q[3]=p.a;float sh=cl((-Y-.10f)*.22f,0,.16f);for(int m=0;m<3;m++)q[m]*=1-sh;}
       else if(!p.plain&&p.d<r1){q[0]=.36f;q[1]=.19f;q[2]=.12f;q[3]=1;}
       else if(!p.plain&&p.d<r2){q[0]=q[1]=q[2]=q[3]=1;}

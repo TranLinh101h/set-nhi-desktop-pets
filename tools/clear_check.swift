@@ -142,7 +142,7 @@ enum ClearCheck {
             if round == 1 { w.dog.perform(.sleep); w.run(1) }
             w.said = []
             w.clear(fields)
-            for i in 0..<240 { w.run(0.1); if i % 2 == 0 { w.dog.type(1); w.cat.type(1) } }
+            for i in 0..<240 { w.run(0.1); if i % 2 == 0 { w.dog.react(to: .keys(1)); w.cat.react(to: .keys(1)) } }
             expect(w.longest < 0.05, "\(label): \(w.culprit) for \(w.longest) s"); expect(w.total < 0.5, "\(label): \(w.total) s in all")
             expect(!w.dog.isDodging && !w.cat.isDodging && !w.robot.isDodging, "\(label): never stops dodging")
             if round == 0 { expect(w.said.contains { $0.hasPrefix("P:") }, "\(label): goes without a word") }
@@ -176,7 +176,7 @@ enum ClearCheck {
             played += 1
             if late { w.run(.random(in: 0.5...9)); w.clear(fields) }
             var typed = 0.0
-            let time = w.run(75, rate: 30) { typed += 1 / 30.0; if typed > 6, typed < 9 { w.dog.type(1); w.cat.type(1) }; return !w.director.isBusy }
+            let time = w.run(75, rate: 30) { typed += 1 / 30.0; if typed > 6, typed < 9 { w.dog.react(to: .keys(1)); w.cat.react(to: .keys(1)) }; return !w.director.isBusy }
             expect(time < 74, "\(label) never ends")
             w.run(4, rate: 30)
             expect(w.longest < 0.35, "\(label): \(w.culprit) for \(w.longest) s")
@@ -194,7 +194,7 @@ enum ClearCheck {
             w.run(2 * 3600, rate: 20, directed: true) {
                 change -= 0.05
                 if change <= 0 { change = .random(in: 8...90); let next = layouts.randomElement()!; kind = next.0; w.clear(Int.random(in: 0..<4) == 0 ? [] : next.1); w.cursor = CGPoint(x: .random(in: 50...1390), y: .random(in: 40...820)) }
-                if Int(w.t) % 30 < 14, Int(w.t * 20) % 4 == 0 { w.director.presence.pressed(1); w.dog.type(1); w.cat.type(1) }
+                if Int(w.t) % 30 < 14, Int(w.t * 20) % 4 == 0 { w.director.presence.pressed(1); w.dog.react(to: .keys(1)); w.cat.react(to: .keys(1)) }
                 if w.director.isBusy { busy += 0.05 }
                 if Int(w.t * 20) % 24_000 == 0 { w.dog.mind.ate(); w.cat.mind.ate() }
                 return false

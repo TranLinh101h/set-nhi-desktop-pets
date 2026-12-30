@@ -115,7 +115,7 @@ enum Stills {
     private static func icons(_ strip: String) -> CGImage? { if strips[strip] == nil { strips[strip] = SheetStore.decode(strip) }; return strips[strip] }
     /// Puts an effect icon into a layer.
     static func show(_ kind: FXKind, in layer: CALayer) {
-        let image = icons(kind.isExtra ? "fx_more" : "fx"), span = kind.span
+        let span = kind.place, image = icons(span.strip)
         if let image, layer.contents as AnyObject? !== image { layer.contents = image }
         layer.contentsRect = CGRect(x: span.start, y: 0, width: span.width, height: 1)
     }
