@@ -518,7 +518,8 @@ extension Party {
             star.act(time < 1 ? .tumble : .dizzy, facingRight: true)
             audience?.act(time > 0.6 ? .roll : .shock, facingRight: false)
             robot.pose(.idle, facingLeft: false)
-            let top = CGPoint(x: robot.position.x, y: robot.position.y + (84 + 3 * wave(9, time)) * scale)
+            // Down over his eyes, and below what he says.
+            let top = CGPoint(x: robot.position.x, y: robot.position.y + (82 + 3 * wave(9, time)) * scale - size * 0.3)
             toys = time < 2.8 ? [Toy(kind: .hat, position: top, size: size, angle: 0.25)] : []
             at(0.9, 0) { say(robot, ["Đúng như... kịch bản.", "Đó! Ảo thuật mà! Đau thiệt!"]) }
             at(2.6, 1) { say(star, ["Em thấy pate ở bên kia...", "Lần sau cho em nghỉ phép."]) }
