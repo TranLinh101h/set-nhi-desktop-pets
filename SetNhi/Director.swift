@@ -40,6 +40,7 @@ final class Director {
     private var quietly = false
     private var now = 0.0
     private var yawnIn: Double?, yawnReady = 20.0
+    private var gladIn: (wait: Double, away: Double)?
 
     init(encounters: Encounters, battle: Battle, party: Party) {
         self.encounters = encounters
@@ -88,6 +89,10 @@ final class Director {
         }
         guard !quietly else { return }
         spreadYawns(dt: dt)
+        if let glad = gladIn {
+            gladIn = glad.wait > dt ? (glad.wait - dt, glad.away) : nil
+            if gladIn == nil { greet(after: glad.away) }
+        }
         sparIn -= dt
         if !hasRobot { rogueIn -= dt }          // otherwise Sét Nhí keeps the time, see foeTime()
         guard !isBusy else { return }
@@ -237,8 +242,17 @@ final class Director {
     /// Somebody is glad.
     private func welcome(after seconds: Double) {
         guard !quietly else { return }
-        if isBusy, seconds > 60 { return caught() }
-        guard seconds > 240, let pet = pets.filter(\.canGreet).max(by: { $0.mind.traits.clingy < $1.mind.traits.clingy }) else { return }
+        if isBusy, seconds > 60 {
+            caught()
+            // Glad all the same, once the fur is in order.
+            if seconds > 240 { gladIn = (2.6, seconds) }
+            return
+        }
+        if seconds > 240 { greet(after: seconds) }
+    }
+
+    private func greet(after seconds: Double) {
+        guard let pet = pets.filter(\.canGreet).max(by: { $0.mind.traits.clingy < $1.mind.traits.clingy }) else { return }
         clear()
         pet.greetReturn(after: seconds)
         pause = 14

@@ -189,7 +189,7 @@ final class Party {
     /// Call before ticking the brains.
     func tick(dt: Double, cursor mouse: CGPoint) {
         now += dt
-        if hypot(mouse.x - cursor.x, mouse.y - cursor.y) > 1 { cursorMoved = now }
+        if hypot(mouse.x - cursor.x, mouse.y - cursor.y) > 0.5 { cursorMoved = now }
         cursor = mouse
         guard let game else { return }
         time += dt
@@ -251,8 +251,10 @@ final class Party {
                 count += 1
                 if count <= 3 { say(seeker, [["Một...", "Hai...", "Ba!"][count - 1]]) }
             }
-            guard (time > 0.3 && !pet.isMoving) || time > 5 else { return }
+            guard (time > 0.3 && !pet.isMoving) || time > 8 else { return }
             from = pet.position
+            // Something is in the way, such as a text field that has just appeared.
+            if ledge == nil, pet.distance(to: clamp(spot)) > 60 * unit { say(pet, ["Kẹt đường rồi, khỏi trốn!", "Chơi trò khác đi, hết chỗ trốn."]); return finish() }
             enter(2)
         case 2:
             // Slips into its hiding place.
