@@ -114,8 +114,9 @@ struct FieldMemory {
         var caret: CGPoint?                     // from the lower left corner of the window
         var seen: Double
         var isCertain: Bool
-        /// Clicked, but nothing was typed yet.
+        /// Taken for a field. Otherwise it is only a click, and may become one with the first key.
         var isOpen = true
+        var isUsed = false                      // something was typed there
 
         init(_ r: CGRect, in w: CGRect, caret: CGPoint?, now: Double, isCertain: Bool, isOpen: Bool = true) {
             left = r.minX - w.minX
@@ -147,15 +148,15 @@ struct FieldMemory {
         places[w.id] = list.suffix(6)
     }
 
-    /// `isText`: the cursor was the one for text. nil when that cannot be told.
-    mutating func click(at p: CGPoint, isText: Bool?, in windows: [Window], now: Double) {
+    /// `isText`: it is worth making room at once, because the pointer was the one for text or somebody stands there.
+    mutating func click(at p: CGPoint, isText: Bool, in windows: [Window], now: Double) {
         guard let w = windows.first(where: { $0.frame.contains(p) }) else { return }
         clicked = (p, w.id)
         typed = 0
         let list = places[w.id] ?? []
         // In a known field, or somewhere else in a window whose fields are certain.
         if list.contains(where: { $0.isCertain || $0.frame(in: w.frame).contains(p) }) { return }
-        places[w.id] = list.filter(\.isOpen).suffix(2) + [Place(Self.guess(around: p, in: w.frame), in: w.frame, caret: p, now: now, isCertain: false, isOpen: isText == true)]
+        places[w.id] = list.filter(\.isOpen).suffix(2) + [Place(Self.guess(around: p, in: w.frame), in: w.frame, caret: p, now: now, isCertain: false, isOpen: isText)]
     }
 
     mutating func type(_ count: Int, in windows: [Window], now: Double) {
@@ -169,6 +170,7 @@ struct FieldMemory {
         }
         for i in list.indices where !list[i].isCertain {
             list[i].isOpen = true
+            list[i].isUsed = true
             list[i].seen = now
         }
         // What is written in a chat grows upwards.
@@ -185,7 +187,7 @@ struct FieldMemory {
         var result: [Field] = []
         for (i, w) in windows.enumerated() {
             guard var list = places[w.id] else { continue }
-            list.removeAll { now - $0.seen > ($0.isCertain ? 240 : $0.isOpen ? 600 : 30) }
+            list.removeAll { now - $0.seen > ($0.isCertain ? 240 : $0.isUsed ? 600 : $0.isOpen ? 90 : 30) }
             places[w.id] = list
             for place in list where place.isOpen {
                 let r = place.frame(in: w.frame).intersection(w.frame.insetBy(dx: -40, dy: -40))

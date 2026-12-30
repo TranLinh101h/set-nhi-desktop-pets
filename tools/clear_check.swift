@@ -109,7 +109,7 @@ enum ClearCheck {
         let w = FieldMemory.Window(id: 1, frame: CGRect(x: 100, y: 100, width: 1000, height: 700)), back = FieldMemory.Window(id: 2, frame: CGRect(x: 0, y: 0, width: 1440, height: 800))
         // A click at the bottom of a chat and the first key
         var m = FieldMemory()
-        m.click(at: CGPoint(x: 500, y: 150), isText: nil, in: [w, back], now: 0)
+        m.click(at: CGPoint(x: 500, y: 150), isText: false, in: [w, back], now: 0)
         expect(m.fields(in: [w, back], now: 0).isEmpty, "every click counts as a field")
         m.type(1, in: [w, back], now: 1)
         var f = m.fields(in: [w, back], now: 1)
@@ -121,6 +121,7 @@ enum ClearCheck {
         // With the pointer for text there is no need to wait for a key; somewhere in a page
         m = FieldMemory(); m.click(at: CGPoint(x: 600, y: 450), isText: true, in: [w], now: 0); f = m.fields(in: [w], now: 0)
         expect(f.count == 1 && f[0].frame.contains(CGPoint(x: 600, y: 450)) && f[0].frame.height < 200, "page: \(f)")
+        expect(m.fields(in: [w], now: 200).isEmpty, "keeps a place nobody typed in")
         // Typed without a click
         m = FieldMemory(); m.type(3, in: [w, back], now: 0); f = m.fields(in: [w, back], now: 0)
         expect(f.count == 1 && f[0].frame.minY == 100 && f[0].frame.width == 1000, "typing without a click: \(f)")

@@ -133,6 +133,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         senses.wits.said = UserDefaults.standard.dictionary(forKey: "remarks") as? [String: Int] ?? [:]
         senses.start()
         inputs.onChange = { [weak self] fields in self?.clearFields(fields) }
+        inputs.isTaken = { [weak self] p in
+            guard let self, self.isShowing else { return false }
+            let unit = max(self.settings.scale, 0.7), all = self.pets.map(\.brain.position) + (self.settings.robot ? [self.brain.position] : [])
+            return all.contains { abs($0.x - p.x) < 170 * unit && $0.y - p.y < 60 * unit && p.y - $0.y < 140 * unit }
+        }
         inputs.ownWindows = { [weak self] in [self?.popover.frame].compactMap { $0 } }
         servers.onChange = { [weak self] list, events in
             self?.settings.servers = list

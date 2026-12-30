@@ -10,6 +10,8 @@ final class InputWatcher {
     private(set) var fields: [Field] = []
     /// Windows of this app with something to type in.
     var ownWindows: () -> [CGRect] = { [] }
+    /// Whether somebody stands around a point.
+    var isTaken: (CGPoint) -> Bool = { _ in false }
 
     private var memory = FieldMemory()
     private var windows: [FieldMemory.Window] = []
@@ -61,7 +63,9 @@ final class InputWatcher {
 
     private func clicked(isDown: Bool) {
         if isDown {
-            memory.click(at: NSEvent.mouseLocation, isText: Self.pointerIsText, in: windows, now: now)
+            // Better one step aside too many than to wait for the first letter.
+            let p = NSEvent.mouseLocation
+            memory.click(at: p, isText: Self.pointerIsText == true || isTaken(p), in: windows, now: now)
             publish()
         } else {
             isChanged = true
