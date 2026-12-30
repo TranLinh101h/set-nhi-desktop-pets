@@ -141,6 +141,11 @@ enum ClearCheck {
         m.click(at: CGPoint(x: 600, y: 600), isText: true, in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).count == 2, "waits for macOS: \(m.fields(in: [w, back], now: 2))")
         m.isNoText(in: w.id); expect(m.fields(in: [w, back], now: 2).map(\.frame) == [real], "keeps a wrong guess")
         m.click(at: CGPoint(x: 600, y: 600), isText: true, in: [w, back], now: 2); m.saw(real, caret: nil, in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).map(\.frame) == [real], "keeps a guess it can replace")
+        // Typing where macOS sees nothing: the click tells, unless a few keys were shortcuts
+        m.click(at: CGPoint(x: 600, y: 600), isText: false, in: [w, back], now: 2); m.type(1, in: [w, back], now: 2); m.typesUnseen(in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).count == 1, "takes a shortcut for typing")
+        m.type(3, in: [w, back], now: 2); m.typesUnseen(in: [w, back], now: 2); m.isNoText(in: w.id); m.typesUnseen(in: [w, back], now: 2)
+        f = m.fields(in: [w, back], now: 2); expect(f.count == 2 && f.contains { $0.frame.contains(CGPoint(x: 600, y: 600)) }, "believes that nobody types: \(f)")
+        m.saw(real, caret: nil, in: [w, back], now: 2); expect(m.fields(in: [w, back], now: 2).map(\.frame) == [real], "keeps an unseen field after macOS has named it")
         m.saw(CGRect(x: 300, y: 120, width: 600, height: 140), caret: nil, in: [w, back], now: 3); expect(m.fields(in: [w, back], now: 3).count == 1, "a growing field counts twice")
         // Covered by another window, and long ago
         expect(m.fields(in: [FieldMemory.Window(id: 3, frame: CGRect(x: 200, y: 50, width: 900, height: 400)), w], now: 4).isEmpty, "sees through windows"); expect(m.fields(in: [w], now: 900).isEmpty, "remembers for ever")

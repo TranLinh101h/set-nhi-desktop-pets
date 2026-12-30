@@ -154,7 +154,7 @@ struct FieldMemory {
         }
     }
     private var places: [Int: [Place]] = [:]
-    private var clicked: (point: CGPoint, window: Int)?
+    private var clicked: (point: CGPoint, window: Int, time: Double)?
     private var typed = 0
 
     /// macOS says that this is a text field.
@@ -170,7 +170,7 @@ struct FieldMemory {
     /// `isText`: it is worth making room at once, because the pointer was the one for text or somebody stands there.
     mutating func click(at p: CGPoint, isText: Bool, in windows: [Window], now: Double) {
         guard let w = windows.first(where: { $0.frame.contains(p) }) else { return }
-        clicked = (p, w.id)
+        clicked = (p, w.id, now)
         typed = 0
         let list = places[w.id] ?? []
         if list.contains(where: { $0.frame(in: w.frame).contains(p) }) { return }
@@ -196,6 +196,17 @@ struct FieldMemory {
         // What is written in a chat grows upwards.
         if typed > 90, let i = list.indices.last, !list[i].isCertain, !list[i].fromTop, list[i].edge < 1, list[i].height < min(260, w.frame.height * 0.45) { list[i].height += 22; typed = 0 }
         places[w.id] = list
+    }
+
+    /// The user types, and macOS sees no field: some apps keep quiet about theirs, or answer too late.
+    /// Then the click before it tells the place.
+    mutating func typesUnseen(in windows: [Window], now: Double) {
+        guard let w = windows.first, let clicked, clicked.window == w.id, now - clicked.time < 90, typed >= 3, w.frame.contains(clicked.point) else { return }
+        let list = places[w.id] ?? []
+        guard !list.contains(where: { $0.isOpen && $0.frame(in: w.frame).contains(clicked.point) }) else { return }
+        var place = Place(Self.guess(around: clicked.point, in: w.frame), in: w.frame, caret: clicked.point, now: now, isCertain: false)
+        place.isUsed = true
+        places[w.id] = list.filter(\.isCertain) + list.filter { !$0.isCertain && $0.isOpen }.suffix(2) + [place]
     }
 
     /// Forgets the guesses for a window, when macOS says that nothing in it takes text right now.

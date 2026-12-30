@@ -107,17 +107,19 @@ final class InputWatcher {
         if scans { isChanged = false; scannedAt[window] = now; if scannedAt.count > 60 { scannedAt = [window: now] } }
         queue.async { [weak self] in
             let focused = FieldFinder.focused(on: desk)
-            let others = scans ? front.map { FieldFinder.all(in: $0, on: desk) } ?? [] : []
+            let others: (fields: [CGRect], isComplete: Bool) = scans ? front.map { FieldFinder.all(in: $0, on: desk) } ?? ([], true) : ([], true)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self, self.monitor != nil else { return }
                     self.isAsking = false
-                    for frame in others { self.memory.saw(frame, caret: nil, in: self.windows, now: self.now) }
+                    for frame in others.fields { self.memory.saw(frame, caret: nil, in: self.windows, now: self.now) }
+                    if !others.isComplete { self.isChanged = true }     // once more in a while
                     switch focused {
                     case .field(let frame, let caret): self.memory.saw(frame, caret: caret, in: self.windows, now: self.now)
                     case .notText: self.memory.isNoText(in: window)
                     case .unknown: break
                     }
+                    if case .field = focused {} else if self.now - self.typedAt < 1.5 { self.memory.typesUnseen(in: self.windows, now: self.now) }
                     self.publish()
                     if self.asksAgain { self.asksAgain = false; self.ask() }
                 }
@@ -196,19 +198,20 @@ enum FieldFinder {
         return Caret.onDesk(frame.insetBy(dx: -8, dy: -8), desk)
     }
 
-    /// Every text field in the front window of an app that can be found in a moment.
-    static func all(in pid: pid_t, on desk: Caret.Desk, within limit: Double = 0.25) -> [CGRect] {
+    /// Every text field in the front window of an app that can be found in a moment, and whether that was enough time.
+    static func all(in pid: pid_t, on desk: Caret.Desk, within limit: Double = 0.5) -> (fields: [CGRect], isComplete: Bool) {
         let app = AXUIElementCreateApplication(pid), start = CACurrentMediaTime()
         AXUIElementSetMessagingTimeout(app, 0.1)
         guard let window = Caret.value(app, kAXFocusedWindowAttribute), CFGetTypeID(window) == AXUIElementGetTypeID(),
-              let bounds = Caret.frame(window as! AXUIElement) else { return [] }
+              let bounds = Caret.frame(window as! AXUIElement) else { return ([], true) }
         var queue = [window as! AXUIElement], next = 0, found: [CGRect] = []
         func add(_ element: AXUIElement) {
             guard found.count < 12, let inner = Caret.frame(element), inner.height > 8, inner.width > 40, bounds.intersects(inner),
                   inner.height < bounds.height * 0.4 || inner.width < bounds.width * 0.4, let box = surroundings(of: element, on: desk) else { return }
             found.append(box)
         }
-        while next < queue.count, next < 500, CACurrentMediaTime() - start < limit {
+        while next < queue.count, next < 500 {
+            guard CACurrentMediaTime() - start < limit else { return (found, false) }
             let element = queue[next]
             next += 1
             AXUIElementSetMessagingTimeout(element, 0.1)
@@ -218,7 +221,7 @@ enum FieldFinder {
             if ["AXMenuBar", "AXStaticText", "AXImage", "AXButton", "AXScrollBar"].contains(role) { continue }
             queue += (Caret.value(element, kAXChildrenAttribute) as? [AXUIElement] ?? []).prefix(80)
         }
-        return found
+        return (found, true)
     }
 
     /// Web pages find their fields themselves.
