@@ -424,8 +424,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let screens = NSScreen.screens.map(\.visibleFrame), areas = Clearing.areas(screens: screens, fields: fields, scale: settings.scale)
         let kept = Clearing.kept(screens: screens, fields: fields, scale: settings.scale)
         brain.areas = areas
+        brain.screens = screens
         brain.fields = kept
-        for pet in pets { pet.brain.areas = areas; pet.brain.fields = kept }
+        for pet in pets { pet.brain.areas = areas; pet.brain.screens = screens; pet.brain.fields = kept }
         playtime?.ball.areas = areas
         PetPanel.fields = kept.map(\.frame)
         // A show in that place is over; the others go on.

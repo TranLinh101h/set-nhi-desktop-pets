@@ -138,6 +138,7 @@ final class PetBrain {
     /// Free: strolls around `areas` by itself. Otherwise it chases the cursor.
     var roams = true { didSet { if roams != oldValue { goal = nil; if isMoving { halt() } } } }
     var areas: [CGRect] = []                    // usable parts of the screens
+    var screens: [CGRect] = []                  // what they are parts of
     /// Where the user types. `areas` already leaves them out; see keepClear.
     var fields: [Field] = []
     /// Jumping off a text field, shown faintly on the way.
@@ -850,14 +851,14 @@ final class PetBrain {
     var isInTheWay: Bool { !isHeld && curtain == nil && Clearing.isCovering(fields, at: position, lift: lift, areas: areas, scale: scale) }
 
     /// The same, or cut off by them, such as in a narrow gap.
-    var isMisplaced: Bool { !isHeld && curtain == nil && perch == nil && Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, strict: true) != nil }
+    var isMisplaced: Bool { !isHeld && curtain == nil && perch == nil && Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, screens: screens, slack: 24 * max(scale, 0.7)) != nil }
 
     /// Call after everything that moves it. Whatever it is doing: it never stays on a text field.
     func keepClear(dt: Double) {
         // On its way out already, unless a field has just appeared where it wants to land.
         let isLeaving = isDodging && leap.map { !Clearing.isCovering(fields, at: $0.to, areas: areas, scale: scale) } ?? false
         guard !fields.isEmpty, !isHeld, curtain == nil, !isLeaving,
-              let out = Clearing.exit(from: position, lift: perch == nil ? 0 : lift, fields: fields, areas: areas, scale: scale, strict: !inScene && perch == nil && leap == nil) else {
+              let out = Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, screens: inScene || perch != nil || leap != nil ? [] : screens) else {
             if isDodging, leap == nil { isDodging = false }
             return
         }

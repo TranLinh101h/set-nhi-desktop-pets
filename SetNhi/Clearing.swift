@@ -88,23 +88,16 @@ enum Clearing {
     static func clamp(_ p: CGPoint, to r: CGRect) -> CGPoint { CGPoint(x: min(max(p.x, r.minX), r.maxX), y: min(max(p.y, r.minY), r.maxY)) }
 
     /// The nearest place next to the fields for somebody who stands on one; nil when nothing is covered.
-    /// `strict`: also for somebody cut off by the fields, such as in a narrow gap between two of them.
-    static func exit(from p: CGPoint, lift: CGFloat = 0, fields: [Field], areas: [CGRect], scale: CGFloat, strict: Bool = false) -> CGPoint? {
-        guard isCovering(fields, at: p, lift: lift, areas: areas, scale: scale) || strict && isCutOff(p, fields: fields, areas: areas, scale: scale) else { return nil }
-        return way(from: p, into: areas, scale: scale)
+    /// With `screens`: also for somebody who is on one of them, but cut off by the fields, such as in a narrow gap,
+    /// and at least `slack` away from where it may be.
+    static func exit(from p: CGPoint, lift: CGFloat = 0, fields: [Field], areas: [CGRect], scale: CGFloat, screens: [CGRect] = [], slack: CGFloat = 1) -> CGPoint? {
+        if isCovering(fields, at: p, lift: lift, areas: areas, scale: scale) { return way(from: p, into: areas, scale: scale) }
+        guard !fields.isEmpty, screens.contains(where: { $0.contains(p) }), let to = way(from: p, into: areas, scale: scale), hypot(to.x - p.x, to.y - p.y) > slack else { return nil }
+        return to
     }
 
     private static func way(from p: CGPoint, into areas: [CGRect], scale: CGFloat) -> CGPoint? {
         areas.map { clamp(p, to: feet(in: $0, scale: scale)) }.min { hypot($0.x - p.x, $0.y - p.y) < hypot($1.x - p.x, $1.y - p.y) }
-    }
-
-    /// On the screen, but in none of the areas.
-    private static func isCutOff(_ p: CGPoint, fields: [Field], areas: [CGRect], scale: CGFloat) -> Bool {
-        guard !fields.isEmpty, let to = way(from: p, into: areas, scale: scale), hypot(to.x - p.x, to.y - p.y) > 24 * max(scale, 0.7) else { return false }
-        var everything = CGRect.null
-        for r in areas { everything = everything.union(r) }
-        for f in fields { everything = everything.union(f.frame) }
-        return everything.contains(p)
     }
 
     /// The place itself, or the nearest one that is no field.
