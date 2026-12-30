@@ -1,0 +1,127 @@
+name: mac
+on:
+  push:
+    branches: [super-pets-build]
+permissions:
+  contents: read
+jobs:
+  app:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the app
+        run: |
+          echo START
+          mkdir -p out
+          xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 -O -target "$(uname -m)-apple-macos13.0" -framework AppKit -framework SwiftUI -framework ServiceManagement -framework IOKit SetNhi/*.swift -o out/SetNhi 2>&1 | grep -v "^ *|\|^ *[0-9]* |" | head -200
+          test -x out/SetNhi && ls -la out
+  checks:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Simulations
+        run: |
+          echo START
+          ./tools/check.sh
+  stage:
+    if: ${{ contains(github.event.head_commit.message, 'stage') && !contains(github.event.head_commit.message, 'nostage') }}
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: fun, scale: "0.5", noax: "" }
+          - { part: fun, scale: "1.35", noax: "" }
+          - { part: fields, scale: "0.5", noax: "" }
+          - { part: fields, scale: "0.5", noax: "1" }
+          - { part: show, scale: "0.5", noax: "" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Play
+        run: |
+          echo START
+          export NOAX=${{ matrix.noax }}
+          ./ci/stage.sh ci/Stage.swift Stage
+          PART=${{ matrix.part }} PET_SCALE=${{ matrix.scale }} ./Stage.app/Contents/MacOS/Stage 2>&1 | head -160
+          python3 -m pip install --break-system-packages -q pillow 2>&1 | tail -1
+          python3 ci/sheets.py
+  near:
+    if: ${{ contains(github.event.head_commit.message, 'onlyfields') }}
+    runs-on: macos-26
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: fields, scale: "0.5", noax: "" }
+          - { part: fields, scale: "0.5", noax: "1" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Play
+        run: |
+          echo START
+          export NOAX=${{ matrix.noax }}
+          ./ci/stage.sh ci/Stage.swift Stage
+          PART=${{ matrix.part }} PET_SCALE=${{ matrix.scale }} ./Stage.app/Contents/MacOS/Stage 2>&1 | head -160
+          python3 -m pip install --break-system-packages -q pillow 2>&1 | tail -1
+          python3 ci/sheets.py
+  panel:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Panel
+        run: |
+          echo START
+          ./ci/stage.sh ci/Stage.swift Stage
+          PART=panel PET_SCALE=0.5 ./Stage.app/Contents/MacOS/Stage 2>&1 | head -60
+          python3 -m pip install --break-system-packages -q pillow 2>&1 | tail -1
+          python3 ci/sheets.py
+      - name: The real build script
+        run: |
+          echo START
+          ./run.sh 2>&1 | tail -5
+          sleep 20
+          pgrep -lx SetNhi && echo "RUNS: $(ps -o rss=,%cpu= -p $(pgrep -x SetNhi))"
+          ./run.sh | tail -1
+          screencapture -x shots/z.png; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | head
+  cost:
+    if: ${{ contains(github.event.head_commit.message, 'cost') }}
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Processor time of the old and the new version
+        run: |
+          echo START
+          mkdir base; git archive 066f0d8 | tar x -C base
+          (cd base && ./run.sh > /dev/null 2>&1); pkill -x SetNhi; ./run.sh > /dev/null 2>&1; pkill -x SetNhi; sleep 2
+          defaults write com.tranlinh.setnhi scale -float 0.5
+          for v in base . base .; do
+            open $v/build/SetNhi.app; sleep 45
+            echo "$v $(ps -o time=,rss= -p $(pgrep -x SetNhi)) (45 s)"; pkill -x SetNhi; sleep 2
+          done
+
+  probe:
+    if: ${{ contains(github.event.head_commit.message, 'probe') }}
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe
+        run: |
+          echo START
+          xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 ci/Probe.swift -o probe 2>&1 | grep -v "^ *|\|^ *[0-9]* |" | head -20
+          (./probe > probe.log 2>&1 & P=$!; sleep 100; kill -9 $P || true) ; head -c 24000 probe.log
+          test -f /tmp/screen.png || screencapture -x /tmp/screen.png
+          python3 -m pip install --break-system-packages -q pillow 2>&1 | tail -1
+          python3 -c "from PIL import Image; import io,base64; i=Image.open('/tmp/screen.png').convert('RGB'); i.thumbnail((1200,1200)); o=io.BytesIO(); i.save(o,'JPEG',quality=70); print('PIC screen '+base64.b64encode(o.getvalue()).decode())"
