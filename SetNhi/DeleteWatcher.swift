@@ -46,7 +46,6 @@ final class DeleteWatcher {
             monitors.forEach(NSEvent.removeMonitor)
             monitors = []
             NSWorkspace.shared.notificationCenter.removeObserver(self)
-            ElectronHelp.release()
         }
     }
 
@@ -151,7 +150,7 @@ enum Caret {
     /// A caret is no taller than a big headline and lies in its field.
     private static func fits(_ r: CGRect, _ box: CGRect?) -> Bool { r.height < 160 && (box.map { $0.insetBy(dx: -24, dy: -24).contains(CGPoint(x: r.minX, y: r.midY)) } ?? true) }
 
-    private static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    static func value(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var result: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, name as CFString, &result) == .success ? result : nil
     }
@@ -183,7 +182,7 @@ enum Caret {
         value(element, "AXSelectedTextMarkerRange").flatMap { bounds(element, "AXBoundsForTextMarkerRange", $0) }
     }
 
-    private static func frame(_ element: AXUIElement) -> CGRect? {
+    static func frame(_ element: AXUIElement) -> CGRect? {
         guard let p = value(element, kAXPositionAttribute), let s = value(element, kAXSizeAttribute),
               CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }
         var origin = CGPoint.zero, size = CGSize.zero

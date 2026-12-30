@@ -54,7 +54,7 @@ final class ToyPanel: GhostPanel {
     }
 }
 
-/// The rope of a tug of war, with a red mark that shows who is winning.
+/// The rope of a tug of war, with a red mark that shows who is winning, or one for skipping.
 final class RopePanel: GhostPanel {
     private let outline = CAShapeLayer(), rope = CAShapeLayer(), mark = CAShapeLayer()
 
@@ -69,15 +69,22 @@ final class RopePanel: GhostPanel {
     }
 
     func render(_ item: Rope, scale: CGFloat) {
-        let box = CGRect(x: min(item.from.x, item.to.x), y: min(item.from.y, item.to.y), width: abs(item.to.x - item.from.x), height: abs(item.to.y - item.from.y)).insetBy(dx: -24, dy: -24).integral
+        let low = min(item.from.y, item.to.y) + min(0, item.bow), high = max(item.from.y, item.to.y) + max(0, item.bow)
+        let box = CGRect(x: min(item.from.x, item.to.x), y: low, width: abs(item.to.x - item.from.x), height: high - low).insetBy(dx: -24, dy: -24).integral
         place(box)
         let a = CGPoint(x: item.from.x - box.minX, y: item.from.y - box.minY), b = CGPoint(x: item.to.x - box.minX, y: item.to.y - box.minY), thick = max(2.5, 5 * scale)
         let path = CGMutablePath(), knot = CGMutablePath()
         path.move(to: a)
-        path.addLine(to: b)
-        let k = CGPoint(x: a.x + (b.x - a.x) * item.knot, y: a.y + (b.y - a.y) * item.knot)
-        knot.move(to: CGPoint(x: k.x, y: k.y + thick))
-        knot.addLine(to: CGPoint(x: k.x, y: k.y - thick * 1.8))
+        if item.bow == 0 { path.addLine(to: b) } else {
+            // The control points lie further out than the curve gets.
+            let y = item.bow * 4 / 3
+            path.addCurve(to: b, control1: CGPoint(x: a.x + (b.x - a.x) * 0.22, y: a.y + y), control2: CGPoint(x: a.x + (b.x - a.x) * 0.78, y: b.y + y))
+        }
+        if let at = item.knot {
+            let k = CGPoint(x: a.x + (b.x - a.x) * at, y: a.y + (b.y - a.y) * at)
+            knot.move(to: CGPoint(x: k.x, y: k.y + thick))
+            knot.addLine(to: CGPoint(x: k.x, y: k.y - thick * 1.8))
+        }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         outline.path = path

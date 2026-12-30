@@ -11,9 +11,11 @@ protocol Drawable {
     var fx: FX { get }
     /// Everything below this height is hidden, as if it stood behind a window.
     var curtain: CGFloat? { get }
+    /// On its way off a text field.
+    var isDodging: Bool { get }
 }
 
-extension Drawable { var curtain: CGFloat? { nil } }
+extension Drawable { var curtain: CGFloat? { nil }; var isDodging: Bool { false } }
 
 /// One cell of a sprite sheet.
 struct SpriteCell: Equatable { var sheet: String; var frames: Int; var rows: Int; var row: Int; var frame: Int; var mirrored: Bool }
@@ -35,7 +37,7 @@ final class Foe: Drawable {
 
     static let kinds = 3
     private let scale: CGFloat
-    private let area: CGRect
+    private var area: CGRect
     private var time = 0.0                      // in the current mood
     private var clock = 0.0
     private var goal: CGPoint
@@ -53,6 +55,13 @@ final class Foe: Drawable {
     }
 
     var isAlive: Bool { mood == .roaming || mood == .hurt }
+
+    /// The room has changed, because the user types somewhere.
+    func move(into areas: [CGRect]) {
+        guard let next = areas.map({ Clearing.feet(in: $0, scale: scale) }).min(by: { Clearing.gap($0, position) < Clearing.gap($1, position) }) else { return }
+        area = next
+        goal = Clearing.clamp(goal, to: area)
+    }
     private var unit: CGFloat { max(scale, 0.6) }
 
     var cell: SpriteCell {
@@ -89,6 +98,7 @@ final class Foe: Drawable {
         time += dt
         clock += dt * (mood == .roaming ? 11 : 14)
         fx.tick(dt: dt)
+        position = Clearing.slide(position, into: area, by: 1_300 * unit * step)
         switch mood {
         case .roaming:
             turn = min(1, turn + step * 4)

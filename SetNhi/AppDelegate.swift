@@ -37,6 +37,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var remindedAt = Date()
     private var reminderTimer: Timer?
     private let deletes = DeleteWatcher()
+    private let inputs = InputWatcher()
+    private let senses = Senses()
     private let servers = ServerWatcher()
     private var shotPanel: ShotPanel?
     private var lineHeight: CGFloat = 18        // of the text being deleted
@@ -123,6 +125,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.shotPanel = window
             window.fire(from: from, to: to, big: big, lineHeight: self.lineHeight)
         }
+        senses.wits.onMoment = { [weak self] moment in
+            guard let self, self.settings.react, self.isShowing else { return }
+            self.director.sense(moment)
+            self.setFast(true)
+        }
+        senses.wits.said = UserDefaults.standard.dictionary(forKey: "remarks") as? [String: Int] ?? [:]
+        senses.start()
+        inputs.onChange = { [weak self] fields in self?.clearFields(fields) }
+        inputs.isTaken = { [weak self] p in
+            guard let self, self.isShowing else { return false }
+            let unit = max(self.settings.scale, 0.7), all = self.pets.map(\.brain.position) + (self.settings.robot ? [self.brain.position] : [])
+            return all.contains { abs($0.x - p.x) < 170 * unit && $0.y - p.y < 60 * unit && p.y - $0.y < 140 * unit }
+        }
+        inputs.ownWindows = { [weak self] in [self?.popover.frame].compactMap { $0 } }
         servers.onChange = { [weak self] list, events in
             self?.settings.servers = list
             for event in events { self?.tell(event) }
@@ -164,6 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard let self, self.isShowing else { return }
                 self.pets.forEach { $0.brain.click(left: left) }
+                if left { self.senses.wits.clicked(at: NSEvent.mouseLocation) }
             }
         }
 
@@ -196,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.setFast(true)
         }
         watcher.onEvent = { [weak self] event in
-            if case .keys(let count) = event { self?.director.presence.pressed(count) }
+            if case .keys(let count) = event { self?.director.presence.pressed(count); self?.inputs.typed(count); self?.senses.wits.pressed(count) }
             guard let self, self.settings.react, self.isShowing else { return }
             self.react(to: event)
             self.setFast(true)
@@ -398,11 +415,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func updateAreas() {
-        let areas = NSScreen.screens.map(\.visibleFrame)
         SheetStore.shared.fit(points: PetPanel.cellPoints * settings.scale, backing: NSScreen.screens.map(\.backingScaleFactor).max() ?? 2)
+        clearFields(inputs.fields)
+    }
+
+    /// Nobody goes where the user types.
+    private func clearFields(_ fields: [Field]) {
+        let screens = NSScreen.screens.map(\.visibleFrame), areas = Clearing.areas(screens: screens, fields: fields, scale: settings.scale)
+        let kept = Clearing.kept(screens: screens, fields: fields, scale: settings.scale)
         brain.areas = areas
-        pets.forEach { $0.brain.areas = areas }
+        brain.screens = screens
+        brain.fields = kept
+        for pet in pets { pet.brain.areas = areas; pet.brain.screens = screens; pet.brain.fields = kept }
         playtime?.ball.areas = areas
+        PetPanel.fields = kept.map(\.frame)
+        // A show in that place is over; the others go on.
+        if pets.contains(where: { $0.brain.inScene && $0.brain.isMisplaced }) || (brain.inScene && brain.isMisplaced) { director.clear() }
+        battle.rogue?.move(into: areas)
+        brain.foe?.move(into: areas)
+        setFast(true)
+    }
+
+    /// After everything that moves anybody.
+    private func keepClear(dt: Double) {
+        guard !brain.fields.isEmpty || brain.isDodging || pets.contains(where: { $0.brain.isDodging }) else { return }
+        pets.forEach { $0.brain.keepClear(dt: dt) }
+        if settings.robot { brain.keepClear(dt: dt) }
     }
 
     // MARK: Who is there
@@ -508,11 +546,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for (species, bond) in encounters.bonds { UserDefaults.standard.set(bond, forKey: "bond.robot.\(species.rawValue)") }
         if let data = try? JSONEncoder().encode(director.habits) { UserDefaults.standard.set(data, forKey: "habits") }
         UserDefaults.standard.set(director.bossDay, forKey: "bossDay")
+        UserDefaults.standard.set(senses.wits.said, forKey: "remarks")
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         save()
         deletes.update(wanted: false)
+        ElectronHelp.release()
     }
 
     /// One voice at a time: the robot has the first word, the pets do the hands-on jobs without him.
@@ -587,12 +627,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         reminders.breakEvery = settings.breakEvery
+        senses.wits.asksForBreaks = settings.breakEvery == 0
         deletes.update(wanted: settings.shootDeletes)
+        inputs.update(wanted: settings.makesWay)
         settings.canShoot = DeleteWatcher.isAllowed
         if settings.watchServers { servers.start() } else { servers.stop() }
         if brain.scale != settings.scale {
             brain.scale = settings.scale
             panel.setScale(settings.scale)
+            clearFields(inputs.fields)          // big ones need more room next to a field
         }
         if settings.remind { badges.start() } else {
             badges.stop()
@@ -650,7 +693,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let now = CACurrentMediaTime(), mouse = NSEvent.mouseLocation, buttons = NSEvent.pressedMouseButtons
         watcher.poll(now: now)
         if now >= ledgesAt {
-            ledgesAt = now + (brain.perch == nil && pets.allSatisfy { $0.brain.perch == nil } ? 0.8 : 0.05)
+            // More often while a window is dragged, with somebody on it or a text field in it, and while a search bar unfolds.
+            let isRiding = brain.perch != nil || pets.contains { $0.brain.perch != nil }
+            ledgesAt = now + (isRiding ? 0.05 : buttons & 1 != 0 && !inputs.fields.isEmpty ? 0.12 : inputs.bars.isEmpty ? 0.7 : 0.2)
             findLedges()
         }
         if now >= hourAt {
@@ -667,6 +712,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             idleAt = now + 1
             idle = [CGEventType.keyDown, .mouseMoved, .leftMouseDown, .scrollWheel].map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
         }
+        senses.poll(now: now)
+        senses.wits.moved(to: mouse)
+        senses.wits.tick(dt: dt, idle: idle)
+        director.presence.isInCall = senses.isInCall && settings.restful
         director.tick(dt: dt, idle: idle, isFocusing: focusEnds != nil, hasFullScreen: hasFullScreen && settings.restful)
         duo?.tick(dt: dt)
         playtime?.tick(dt: dt, cursor: mouse)
@@ -685,6 +734,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         encounters.settle()
         battle.settle()
+        keepClear(dt: dt)
         lastTick = now
         for pet in pets {
             pet.panel.render(pet.brain, now: now)
@@ -730,12 +780,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isFindingLedges = true
         let minimum = 130 * settings.scale, screens = NSScreen.screens.map(\.frame)
         ledgeQueue.async { [weak self] in
-            let (ledges, isFull) = WindowLedges.current(minimum: minimum, top: top, screens: screens)
+            let view = WindowLedges.current(minimum: minimum, top: top, screens: screens), ledges = view.ledges
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     self.isFindingLedges = false
-                    self.hasFullScreen = isFull
+                    self.hasFullScreen = view.isFull
+                    self.inputs.sees(view.windows, bars: view.bars)
+                    self.senses.wits.windows(view.windows.count)
+                    PetPanel.isCamouflaged = view.isCapturing && self.settings.hidesFromShots
                     if self.party.ledges != ledges { self.party.ledges = ledges }
                     if self.brain.ledges != ledges { self.brain.ledges = ledges }
                     for pet in self.pets where pet.brain.ledges != ledges { pet.brain.ledges = ledges }
@@ -760,6 +813,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard order.map(\.species) != frontToBack else { return }
         frontToBack = order.map(\.species)
         for (upper, lower) in zip(order, order.dropFirst()).reversed() { upper.window.order(.above, relativeTo: lower.window.windowNumber) }
+        for window in toyPanels where window.isVisible { window.orderFrontRegardless() }
     }
 
     // MARK: Menu bar

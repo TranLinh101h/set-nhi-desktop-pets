@@ -4,9 +4,11 @@ import AppKit
 /// permission; titles and contents are never asked for.
 enum WindowLedges {
     /// Takes some milliseconds with many windows open, so call it off the main thread. `top`: upper edge of the main screen.
-    /// Also tells whether an app fills a whole screen.
-    static func current(minimum: CGFloat, top: CGFloat, screens: [CGRect] = []) -> (ledges: [Ledge], isFull: Bool) {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return ([], false) }
+    /// Also tells whether an app fills a whole screen, where the windows are, where a search bar floats,
+    /// and whether the user is about to take a screenshot.
+    struct View { var ledges: [Ledge] = [], isFull = false, windows: [FieldMemory.Window] = [], bars: [CGRect] = []; var isCapturing = false }
+    static func current(minimum: CGFloat, top: CGFloat, screens: [CGRect] = []) -> View {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return View() }
         let own = ProcessInfo.processInfo.processIdentifier
         let windows: [(id: Int, frame: CGRect)] = list.compactMap { info in
             guard info[kCGWindowLayer as String] as? Int == 0, info[kCGWindowOwnerPID as String] as? Int32 != own,
@@ -23,7 +25,21 @@ enum WindowLedges {
                   let r = CGRect(dictionaryRepresentation: bounds) else { return nil }
             return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
         }
-        return (Ledge.visible(windows: windows, minimum: minimum), screens.contains { isFull($0, windows: windows.map(\.frame), bars: bars) })
+        // These are for typing and nothing else.
+        let searches: [CGRect] = list.compactMap { info in
+            guard let name = info[kCGWindowOwnerName as String] as? String, ["Spotlight", "Raycast", "Alfred"].contains(name), info[kCGWindowAlpha as String] as? Double ?? 1 > 0.1,
+                  let bounds = info[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: bounds), r.width > 250, r.height > 36, r.height < 900 else { return nil }
+            return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
+        }
+        // The veil for picking a part of the screen; the thumbnail that stays in the corner afterwards lies much lower.
+        let isCapturing = list.contains { info in
+            guard let layer = info[kCGWindowLayer as String] as? Int, layer > 100, let pid = info[kCGWindowOwnerPID as String] as? Int32, pid != own else { return false }
+            // The name is translated on some systems, the identifier never is.
+            let names = [info[kCGWindowOwnerName as String] as? String, NSRunningApplication(processIdentifier: pid)?.bundleIdentifier].compactMap { $0?.lowercased() }
+            return names.contains { $0.contains("screencapture") || $0.contains("screenshot") }
+        }
+        return View(ledges: Ledge.visible(windows: windows, minimum: minimum), isFull: screens.contains { isFull($0, windows: windows.map(\.frame), bars: bars) },
+                    windows: windows.map { FieldMemory.Window(id: $0.id, frame: $0.frame) }, bars: searches, isCapturing: isCapturing)
     }
 
     static func isFull(_ screen: CGRect, windows: [CGRect], bars: [CGRect]) -> Bool {

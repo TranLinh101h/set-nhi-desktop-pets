@@ -16,6 +16,8 @@ enum Errand: String, CaseIterable {
     case trick, zoomies, chat
     // Several steps in a row, see PetBrain.plan.
     case investigate, visit, bury, digUp
+    // Just being silly.
+    case stare, lag
 }
 
 /// Character, 0...1 each. Drifts slowly with what a pet lives through, so that no two stay alike.
@@ -204,6 +206,8 @@ final class PetMind {
         case .zoomies: return mayPlayTricks && n.energy > 0.7 && n.fun < 0.6 ? 0.9 : 0
         case .chat: return 0.3 + 0.25 * t.clingy
         case .investigate: return 0.5
+        case .stare: return mayPlayTricks ? (isCat ? 0.6 : 0.3) : 0
+        case .lag: return mayPlayTricks ? 0.4 : 0
         case .visit: return 0.2 + 0.6 * t.clingy * (1.2 - n.love)
         case .bury: return isCat || stash != nil || n.food < 0.55 || n.energy < 0.3 ? 0 : 0.5
         case .digUp: return !isStashRipe ? 0 : n.food < 0.6 ? 1.6 : 0.6
@@ -220,10 +224,10 @@ final class PetMind {
         recent = (recent + [best]).suffix(3)
         // Entertains itself a little, though company is better.
         let amusement: [Errand: Double] = [.sprint: 0.05, .sniff: 0.03, .perch: 0.05, .dig: 0.05, .trick: 0.09, .zoomies: 0.12, .patrol: 0.03, .stroll: 0.015, .groom: 0.02,
-                                           .investigate: 0.05, .visit: 0.04, .bury: 0.08, .digUp: 0.12]
+                                           .investigate: 0.05, .visit: 0.04, .bury: 0.08, .digUp: 0.12, .stare: 0.03, .lag: 0.04]
         hadFun((amusement[best] ?? 0) * 0.42)
         // Things that would get annoying when repeated.
-        let wait: [Errand: Double] = [.beg: 45, .chat: 25, .yawn: 30, .perch: 45, .goHome: 60, .snack: 60, .zoomies: 60, .investigate: 90, .visit: 150, .bury: 900, .digUp: 60]
+        let wait: [Errand: Double] = [.beg: 45, .chat: 25, .yawn: 30, .perch: 45, .goHome: 60, .snack: 60, .zoomies: 60, .investigate: 90, .visit: 150, .bury: 900, .digUp: 60, .stare: 240, .lag: 420]
         if let wait = wait[best] { readyAt[best] = now + wait }
         return best
     }

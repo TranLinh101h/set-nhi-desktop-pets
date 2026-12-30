@@ -7,7 +7,7 @@ enum Trick: String, CaseIterable {
     // Reactions, not offered in the control panel.
     case pawL, pawR, love, dizzy, poke, thrown, act
     // Everyday life, chosen by PetMind.
-    case stretch, yawn, groom, lounge, dig, beg, sulk, leap, fall
+    case stretch, yawn, groom, lounge, dig, beg, sulk, leap, fall, stare, lag
     // Touched by someone full of electricity.
     case zapped
 
@@ -35,7 +35,7 @@ enum Trick: String, CaseIterable {
         case .eat: return "Cho ăn"
         case .sleep: return "Đi ngủ"
         case .pawL, .pawR, .love, .dizzy, .poke, .thrown, .act: return ""
-        case .stretch, .yawn, .groom, .lounge, .dig, .beg, .sulk, .leap, .fall, .zapped: return ""
+        case .stretch, .yawn, .groom, .lounge, .dig, .beg, .sulk, .leap, .fall, .stare, .lag, .zapped: return ""
         }
     }
 
@@ -68,11 +68,13 @@ enum Trick: String, CaseIterable {
         case .dig: return (.dig, 0, 2)
         case .beg: return (.beg, 0, 2)
         case .leap, .fall: return (.held, 0, 2)
+        case .stare: return (.sit, 6, 0)
+        case .lag: return (.walk, 2, 3)
         }
     }
 
     /// Quiet pastimes that anything more interesting may interrupt.
-    var isCalm: Bool { [.groom, .lounge, .dig, .beg, .yawn, .stretch].contains(self) }
+    var isCalm: Bool { [.groom, .lounge, .dig, .beg, .yawn, .stretch, .stare].contains(self) }
 }
 
 /// Something drawn with the corgi: a file in its mouth or a keyboard under its paws.
@@ -92,7 +94,10 @@ final class PetBrain {
     private(set) var direction = 0              // 0...15, 0 = towards the viewer, 4 = screen-right
     private(set) var trickMirrored = false
     private(set) var isMoving = false
-    private(set) var trick: Trick?
+    private(set) var trick: Trick? {
+        // Whatever interrupts a leap ends it.
+        didSet { if oldValue == .leap, trick != .leap { leap = nil; isDodging = false } }
+    }
     private(set) var isCarrying = false         // following a file drag
     private(set) var isHeld = false             // picked up with the mouse
     let fx = FX()
@@ -132,7 +137,12 @@ final class PetBrain {
     var autoTricks = true
     /// Free: strolls around `areas` by itself. Otherwise it chases the cursor.
     var roams = true { didSet { if roams != oldValue { goal = nil; if isMoving { halt() } } } }
-    var areas: [CGRect] = []                    // usable part of each screen
+    var areas: [CGRect] = []                    // usable parts of the screens
+    var screens: [CGRect] = []                  // what they are parts of
+    /// Where the user types. `areas` already leaves them out; see keepClear.
+    var fields: [Field] = []
+    /// Jumping off a text field, shown faintly on the way.
+    private(set) var isDodging = false
     var ledges: [Ledge] = [] { didSet { followLedge(from: oldValue) } }
     private(set) var perch: Int?                // id of the window it sits on
     var onSay: (String) -> Void = { _ in }
@@ -141,6 +151,7 @@ final class PetBrain {
     private var velocity = CGVector.zero
     private var clock = 0.0                     // time inside the current animation, in frames
     private var holds = false                   // plays the animation once and stops at its end
+    private var still: Int?                     // the only picture shown, as in a photograph
     private var passage: (then: Anim, reversed: Bool, rate: Double)?    // between standing, sitting and lying
     private var gaze = CGPoint.zero             // where the head points, in degrees
     private var looksLeft = false
@@ -201,6 +212,9 @@ final class PetBrain {
     private var typingUntil = -10.0
     private var typingSince = 0.0
     private var keyCount = 0
+    private var dodges: [Double] = []
+    private var sleepsAgain: Double?             // until when, after jumping aside in its sleep
+    private var isTakingSeat = false
     private var leftPawNext = true
     private var isSniffing = false
     private var hasFile = false                 // reached the cursor and took the file
@@ -333,6 +347,8 @@ final class PetBrain {
         halt()
         perch = nil
         leap = nil
+        isDodging = false
+        sleepsAgain = nil
         unfinished = nil
         dropPlan()
         inScene = false
@@ -394,12 +410,17 @@ final class PetBrain {
     // MARK: Roaming
 
     private func usable(_ area: CGRect) -> CGRect {
-        let x = min(56 * scale, area.width / 3), top = min(96 * scale, area.height / 3)
-        return CGRect(x: area.minX + x, y: area.minY + 8, width: area.width - 2 * x, height: area.height - 8 - top)
+        Clearing.feet(in: area, scale: scale)
     }
 
     private var home: CGRect? {
         areas.map(usable).min { Self.gap($0, position) < Self.gap($1, position) }
+    }
+
+    /// For tricks that move it without a goal.
+    private func stayInside() {
+        guard perch == nil, let home else { return }
+        position.x = min(max(position.x, home.minX), home.maxX)
     }
 
     private static func gap(_ r: CGRect, _ p: CGPoint) -> CGFloat {
@@ -485,6 +506,8 @@ final class PetBrain {
         case .chat:
             say(mind.needs.food < 0.3 ? lines.hungry : mind.needs.fun < 0.3 ? lines.bored : mind.needs.energy < 0.3 ? lines.sleepy : lines.idle)
             kick(2)
+        case .stare: pass(.stare, "Nhìn chằm chằm vào góc trống")
+        case .lag: pass(.lag, "Đang tải...")
         case .investigate:
             mind.think("Có gì đó lạ lạ")
             let there = spot(in: home, within: max(620 * scale, 420))
@@ -519,6 +542,30 @@ final class PetBrain {
         let unit = max(scale, 0.7), side: CGFloat = position.x < cursor.x ? -1 : 1
         let beside = CGPoint(x: min(max(cursor.x + side * 110 * unit, home.minX), home.maxX), y: min(max(cursor.y - 60 * unit, home.minY), home.maxY))
         begin([.say(seconds > 3_600 ? lines.missed : lines.wokeUp), .go(beside, speed: (mind.traits.clingy > 0.5 ? 620 : 260) * unit, gait: .normal), .pass(mind.species == .cat ? .groom : .beg, "Mừng sếp về", 3)])
+    }
+
+    /// Hurries to the cursor.
+    func come(running: Bool, _ words: [String], then next: Trick) {
+        guard canGreet, !inScene, let home else { return }
+        if trick != nil { endTrick() }
+        halt()
+        unfinished = nil
+        restTime = 0
+        mind.think("Chạy tới chỗ sếp")
+        let unit = max(scale, 0.7), side: CGFloat = position.x < cursor.x ? -1 : 1
+        let beside = CGPoint(x: min(max(cursor.x + side * 80 * unit, home.minX), home.maxX), y: min(max(cursor.y - 50 * unit, home.minY), home.maxY))
+        begin((words.isEmpty ? [] : [.say(words)]) + [.go(beside, speed: (running ? 760 : 260) * unit, gait: .normal), .pass(next, "Tìm thấy con trỏ rồi", 2)])
+    }
+
+    /// Caught in the act: a start, and then the most innocent face.
+    func lookInnocent() {
+        if trick != nil { endTrick() }
+        halt()
+        dropPlan()
+        restTime = 0
+        kick(-6)
+        burst(.drop, count: 4, speed: 120, size: 13, gravity: 320)
+        begin([.pass(.poke, "Bị bắt quả tang", 0.8), .pass(.groom, "Giả bộ chải lông", 3)])
     }
 
     // MARK: Errands of several steps
@@ -689,12 +736,12 @@ final class PetBrain {
     }
 
     /// Jumps in an arc.
-    private func hop(to point: CGPoint, height: CGFloat, then: Arrival? = nil) {
+    private func hop(to point: CGPoint, height: CGFloat, within limit: Double = .infinity, then: Arrival? = nil) {
         let d = hypot(point.x - position.x, point.y - position.y)
         if trick != nil { endTrick() }
         halt()
         perch = nil
-        leap = (position, point, height, 0.34 + Double(d / scale) / 900, then)
+        leap = (position, point, height, min(limit, 0.34 + Double(d / scale) / 900), then)
         direction = Self.direction(dx: point.x - position.x, dy: (point.y - position.y) * 0.4)
         kick(-5)
         start(.leap)
@@ -707,10 +754,12 @@ final class PetBrain {
         lift = leap.height * 4 * p * (1 - p)
         guard p >= 1 else { return }
         self.leap = nil
+        isDodging = false
         lift = 0
         endTrick()
         kick(-7)
         dust(count: 4)
+        if let until = sleepsAgain { sleepsAgain = nil; restTime = until == .infinity ? 1_000 : 45.5; napUntil = max(until, now + .random(in: 20...40)) }
         nextWalk = .random(in: 1.5...3)
         if case .jump(let id)? = leap.then, let ledge = ledges.first(where: { $0.id == id }), abs(ledge.y - position.y) < 40 * scale {
             perch = id
@@ -731,7 +780,8 @@ final class PetBrain {
             var p = CGPoint(x: .random(in: area.minX...area.maxX), y: y)
             let d = hypot(p.x - position.x, p.y - position.y)
             if d > reach { p = CGPoint(x: position.x + (p.x - position.x) * reach / d, y: position.y + (p.y - position.y) * reach / d) }
-            let score = mind.rate(p, cursor: activeCursor, reach: 180 * max(scale, 0.7)) + .random(in: 0...0.6)
+            var score = mind.rate(p, cursor: activeCursor, reach: 180 * max(scale, 0.7)) + .random(in: 0...0.6)
+            if !fields.isEmpty { score += 1.6 * Clearing.calm(at: p, fields: fields, scale: scale) }
             if score > bestScore { best = p; bestScore = score }
         }
         return best
@@ -795,6 +845,69 @@ final class PetBrain {
 
     private var standing: Anim { isHero ? .heroIdle : .idle }
 
+    // MARK: Out of the way of the user's typing
+
+    /// Whether it covers a text field right now.
+    var isInTheWay: Bool { !isHeld && curtain == nil && Clearing.isCovering(fields, at: position, lift: lift, areas: areas, scale: scale) }
+
+    /// The same, or cut off by them, such as in a narrow gap.
+    var isMisplaced: Bool { !isHeld && curtain == nil && perch == nil && Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, screens: screens, slack: 24 * max(scale, 0.7)) != nil }
+
+    /// Call after everything that moves it. Whatever it is doing: it never stays on a text field.
+    func keepClear(dt: Double) {
+        // On its way out already, unless a field has just appeared where it wants to land.
+        let isLeaving = isDodging && leap.map { !Clearing.isCovering(fields, at: $0.to, areas: areas, scale: scale) } ?? false
+        guard !fields.isEmpty, !isHeld, curtain == nil, !isLeaving,
+              let out = Clearing.exit(from: position, lift: lift, fields: fields, areas: areas, scale: scale, screens: inScene || perch != nil || leap != nil ? [] : screens) else {
+            if isDodging, leap == nil { isDodging = false }
+            return
+        }
+        let d = hypot(out.x - position.x, out.y - position.y), unit = max(scale, 0.7)
+        // Brushing against the edge: it just does not get in. The same goes for whoever has no hold on itself.
+        if d < 24 * unit || inScene || isCarrying || trick == .thrown || trick == .fall || trick == .zapped || !roams {
+            let step = min(1, (isMoving ? 1_900 : 1_100) * unit * CGFloat(dt) / max(d, 1))
+            position = CGPoint(x: position.x + (out.x - position.x) * step, y: position.y + (out.y - position.y) * step)
+            if isMoving, let g = goal, Clearing.isCovering(fields, at: g, areas: areas, scale: scale) { goal = nil; halt() }
+            return
+        }
+        dodge(to: out, distance: d)
+    }
+
+    private func dodge(to out: CGPoint, distance d: CGFloat) {
+        let wasAsleep = anim == .sleep
+        unfinished = nil
+        dropPlan()
+        // A little further than necessary, and back to sleep if it was asleep.
+        var to = out
+        if let area = areas.map(usable).min(by: { Clearing.gap($0, out) < Clearing.gap($1, out) }) {
+            let extra = 46 * scale, d = max(d, 1)
+            to = Clearing.clamp(CGPoint(x: out.x + (out.x - position.x) / d * extra, y: out.y + (out.y - position.y) / d * extra), to: area)
+        }
+        let isNews = !isDodging
+        hop(to: to, height: 26 * scale, within: 0.55)
+        isDodging = true
+        restTime = 0
+        guard isNews else { return }
+        dodges.append(now)
+        dodges.removeAll { now - $0 > 150 }
+        mind.think("Né chỗ sếp gõ")
+        if wasAsleep { sleepsAgain = napUntil }
+        if isQuiet { return }
+        if wasAsleep { say(lines.dodgedAsleep) }
+        else if dodges.count > 3 { talk(lines.dodgedOften, "dodgedOften", every: 40) }
+        else { talk(lines.dodged, "dodged", every: 9) }
+    }
+
+    /// A place to watch the typing from, without being in the way.
+    private func seat() -> CGPoint? {
+        guard let home else { return nil }
+        return (0..<14).map { _ in CGPoint(x: .random(in: home.minX...home.maxX), y: .random(in: home.minY...home.maxY)) }
+            .max { rateSeat($0) < rateSeat($1) }
+    }
+    private func rateSeat(_ p: CGPoint) -> CGFloat {
+        1.4 * Clearing.calm(at: p, fields: fields, scale: scale) - hypot(p.x - position.x, p.y - position.y) / (900 * max(scale, 0.7))
+    }
+
     // MARK: Scenes with the others
 
     /// Awake, free and not busy with the user.
@@ -841,12 +954,14 @@ final class PetBrain {
 
     /// Plays an animation on the spot until told otherwise.
     func act(_ next: Anim, facingRight: Bool, at point: CGPoint? = nil) {
-        if let point { position = point }
+        // A show does not go across a text field either.
+        if let point { position = curtain == nil ? Clearing.beside(point, lift: lift, fields: fields, areas: areas, scale: scale) : point }
         if isMoving { halt() }
         trickMirrored = !facingRight
         if next.isDirectional { direction = facingRight ? 2 : 14 }
         if trick != .act { start(.act) }
         holds = false
+        still = nil
         switchTo(next)
     }
 
@@ -858,6 +973,14 @@ final class PetBrain {
         if trick != .act { start(.act) }
         play(next)
         holds = true
+    }
+
+    /// Does not move a hair: one picture of an animation, seen from any side.
+    func freeze(_ next: Anim, at picture: Int, way: Int = 2) {
+        act(next, facingRight: way < 8)
+        if next.isDirectional { direction = way }
+        still = min(picture, next.frames - 1)
+        frame = still!
     }
 
     /// The animation that plays once has come to its end.
@@ -1150,8 +1273,20 @@ final class PetBrain {
         keyCount += count
         typingUntil = now + 1.4
         restTime = 0
+        // First aside, then it types along.
+        if roams, !fields.isEmpty, !isCarrying, !isHeld, isFree, !isInTheWay {
+            if isMoving, isTakingSeat { return }
+            if Clearing.calm(at: position, fields: fields, scale: scale) < 0.45, let seat = seat(), rateSeat(seat) > rateSeat(position) + 0.15 {
+                if trick != nil { endTrick() }
+                unfinished = nil
+                isTakingSeat = true
+                mind.think("Né sang bên cho sếp gõ")
+                return set(goal: seat, speed: 330 * max(scale, 0.7))
+            }
+        }
         if roams, isMoving, !isCarrying { halt() }
         guard !isMoving, !isCarrying, !isHeld, isFree, trick != .beg else { return }
+        isTakingSeat = false
         mind.think("Gõ phím phụ sếp")
         if direction > 3 && direction < 13 { direction = direction <= 8 ? 1 : 15 }
         start(leftPawNext ? .pawL : .pawR)
@@ -1220,6 +1355,17 @@ final class PetBrain {
         case .sulk:
             play(.idle)
             direction = 8
+        case .stare:
+            // Into the corner where nobody is.
+            play(.sit)
+            let isLeft = home.map { position.x > $0.midX } ?? false
+            direction = isLeft ? 10 : 6
+        case .lag:
+            play(.walk)
+            if direction == 0 || direction == 8 { direction = 2 }
+            still = 4
+            frame = 4
+            say(lines.lags)
         case .act: break
         case .tumble:
             play(.tumble)
@@ -1538,6 +1684,8 @@ final class PetBrain {
                 next.x = min(max(next.x, min(home.minX, trickOrigin.x)), max(home.maxX, trickOrigin.x))
                 next.y = min(max(next.y, min(home.minY, trickOrigin.y)), max(home.maxY, trickOrigin.y))
             }
+            // The same goes for text fields.
+            next = Clearing.beside(next, fields: fields, areas: areas, scale: scale)
             if step > 0 { velocity = CGVector(dx: (next.x - position.x) / step, dy: (next.y - position.y) / step) }
             if hypot(velocity.dx, velocity.dy) > 1 { direction = Self.direction(dx: velocity.dx, dy: velocity.dy) }
             position = next
@@ -1563,6 +1711,7 @@ final class PetBrain {
         case .moonwalk:
             velocity = CGVector(dx: 190 * scale, dy: 0)
             position.x -= side * 58 * scale * step
+            stayInside()
             every(0.3, dt: dt) { self.floatUp(.note, x: .random(in: -34...34), size: 20) }
             if t > 3.2 {
                 burst(.sparkle, count: 7, speed: 120, size: 18)
@@ -1608,6 +1757,22 @@ final class PetBrain {
             }
         case .groom, .lounge, .beg:
             if t >= trickLength { endTrick() }
+        case .stare:
+            if trickPhase == 0, t > 3 { trickPhase = 1; say(lines.stares) }
+            if trickPhase == 1, t > 5.4 {
+                // Or is there?
+                trickPhase = 2
+                let away: CGFloat = direction > 8 ? -1 : 1
+                fx.emit(.ghost, at: CGPoint(x: position.x + away * 120 * scale, y: position.y + 80 * scale), velocity: CGVector(dx: away * 14 * scale, dy: 14 * scale), life: 1.6, size: 34 * scale, sway: 6 * scale)
+            }
+            if t > 7.4 { endTrick() }
+        case .lag:
+            every(0.5, dt: dt) { self.fx.emit(.swirl, at: CGPoint(x: self.position.x, y: self.position.y + 108 * self.scale), life: 0.55, size: 24 * self.scale, spin: 9, front: true) }
+            if t > 3.6 {
+                endTrick()
+                kick(-6)
+                say(lines.lagged)
+            }
         case .dig:
             if mind.species == .corgi { every(0.14, dt: dt) { self.throwDirt() } }
             if t >= trickLength {
@@ -1642,6 +1807,7 @@ final class PetBrain {
             }
         case .scoot:
             position.x += side * max(0, sin(CGFloat(clock) / 12 * 2 * .pi)) * 80 * scale * step
+            stayInside()
             trail(dt: dt, every: 0.16)
             finish(afterLoops: 4)
         case .sneeze:
@@ -1757,10 +1923,10 @@ final class PetBrain {
             // 0-7 drop, hold (one leg twitches), 17-19 peek
             let t = trickTime
             frame = t < 0.65 ? min(Int(t * 12), 7) : t < 3.3 ? 8 + Int((t - 0.65) * 4) % 8 : min(17 + Int((t - 3.3) * 3), 19)
-        default: frame = holds ? min(Int(clock), anim.frames - 1) : Int(clock) % anim.frames
+        default: frame = still ?? (holds ? min(Int(clock), anim.frames - 1) : Int(clock) % anim.frames)
         }
         if anim == .look { frame = glance.column }
-        if anim == .idle || anim == .sit { liven() }
+        if still == nil, anim == .idle || anim == .sit { liven() }
     }
 
     /// Blinks and flicks an ear at odd moments instead of once per loop.
@@ -1804,7 +1970,7 @@ final class PetBrain {
     }
 
     private func kick(_ impulse: CGFloat) { squashVelocity += impulse }
-    private func play(_ next: Anim) { anim = next; clock = 0; frame = 0; passage = nil; holds = false }
+    private func play(_ next: Anim) { anim = next; clock = 0; frame = 0; passage = nil; holds = false; still = nil }
     private func switchTo(_ next: Anim) { if anim != next { play(next) } }
 
     private func turn(towards target: Int, dt: Double, stepTime: Double) {

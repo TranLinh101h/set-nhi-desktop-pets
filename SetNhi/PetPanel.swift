@@ -79,7 +79,21 @@ class PetPanel: NSPanel {
             showFX(brain.fx)
             placeBubble(feet: feet)
         }
+        // On its way off a text field it does not hide what is there.
+        let alpha: CGFloat = Self.isCamouflaged ? 0 : brain.isDodging ? 0.3 : 1
+        if alphaValue != alpha { alphaValue = alpha }
     }
+
+    /// Nobody can be seen, because the user is taking a screenshot.
+    static var isCamouflaged = false {
+        didSet {
+            guard isCamouflaged != oldValue else { return }
+            for window in NSApp.windows where window is PetPanel || window is GhostPanel || window is BallPanel { window.alphaValue = isCamouflaged ? 0 : 1 }
+        }
+    }
+
+    /// Text fields on the screen, which a bubble must not cover.
+    static var fields: [CGRect] = []
 
     /// Beginning of the names of this character's sheets.
     var sheetPrefix: String { "" }
@@ -158,7 +172,6 @@ class PetPanel: NSPanel {
     func say(_ text: String) {
         bubble.show(text, contentsScale: backingScaleFactor)
         withoutAnimation { placeBubble(feet: CGPoint(x: frame.midX, y: frame.minY + groundY)) }
-        bubble.pop()
     }
 
     /// Above the head, or below the feet when there is no room; always inside the screen horizontally.
@@ -172,7 +185,16 @@ class PetPanel: NSPanel {
             shift = max(0, area.minX + half - feet.x) - max(0, feet.x + half - area.maxX)
             below = feet.y + tip + bubble.size.height + 4 > area.maxY
         }
+        if !Self.fields.isEmpty {
+            func covers(_ below: Bool) -> Bool {
+                let r = CGRect(x: feet.x + shift - bubble.size.width / 2, y: below ? feet.y - 12 - bubble.size.height : feet.y + tip, width: bubble.size.width, height: bubble.size.height)
+                return Self.fields.contains { $0.intersects(r) }
+            }
+            // With no room on either side the words wait until there is some.
+            if covers(below) { if covers(!below) { return bubble.wait() }; below.toggle() }
+        }
         bubble.place(tip: CGPoint(x: frame.width / 2, y: groundY + (below ? -12 : tip)), shift: shift, below: below)
+        bubble.pop()
     }
 
     private func withoutAnimation(_ body: () -> Void) {
@@ -238,6 +260,7 @@ final class SpeechBubble {
     private let text = CATextLayer()
     private var expiry: Timer?
     private(set) var isVisible = false
+    private var isWaiting = true                // has words, but no place to show them yet
     private(set) var size = CGSize.zero         // including the tail
     private var layout: (shift: CGFloat, below: Bool)?
 
@@ -274,6 +297,7 @@ final class SpeechBubble {
         text.string = string
         layout = nil
         isVisible = true
+        isWaiting = true
         expiry?.invalidate()
         let timer = Timer(timeInterval: 1.6 + 0.045 * Double(string.count), repeats: false) { [weak self] _ in self?.hide() }
         RunLoop.main.add(timer, forMode: .common)
@@ -304,7 +328,15 @@ final class SpeechBubble {
         text.frame = body.insetBy(dx: 8, dy: 7).offsetBy(dx: 0, dy: 0.5)
     }
 
+    func wait() {
+        isWaiting = true
+        layer.opacity = 0
+    }
+
+    /// Shows the words that have waited for their place, and does nothing while they are out.
     func pop() {
+        guard isWaiting else { return }
+        isWaiting = false
         layer.opacity = 1
         let spring = CASpringAnimation(keyPath: "transform.scale")
         spring.fromValue = 0.2
