@@ -7,7 +7,7 @@ enum Trick: String, CaseIterable {
     // Reactions, not offered in the control panel.
     case pawL, pawR, love, dizzy, poke, thrown, act
     // Everyday life, chosen by PetMind.
-    case stretch, yawn, groom, lounge, dig, beg, sulk, leap, fall
+    case stretch, yawn, groom, lounge, dig, beg, sulk, leap, fall, stare, lag
     // Touched by someone full of electricity.
     case zapped
 
@@ -35,7 +35,7 @@ enum Trick: String, CaseIterable {
         case .eat: return "Cho ăn"
         case .sleep: return "Đi ngủ"
         case .pawL, .pawR, .love, .dizzy, .poke, .thrown, .act: return ""
-        case .stretch, .yawn, .groom, .lounge, .dig, .beg, .sulk, .leap, .fall, .zapped: return ""
+        case .stretch, .yawn, .groom, .lounge, .dig, .beg, .sulk, .leap, .fall, .stare, .lag, .zapped: return ""
         }
     }
 
@@ -68,11 +68,13 @@ enum Trick: String, CaseIterable {
         case .dig: return (.dig, 0, 2)
         case .beg: return (.beg, 0, 2)
         case .leap, .fall: return (.held, 0, 2)
+        case .stare: return (.sit, 6, 0)
+        case .lag: return (.walk, 2, 3)
         }
     }
 
     /// Quiet pastimes that anything more interesting may interrupt.
-    var isCalm: Bool { [.groom, .lounge, .dig, .beg, .yawn, .stretch].contains(self) }
+    var isCalm: Bool { [.groom, .lounge, .dig, .beg, .yawn, .stretch, .stare].contains(self) }
 }
 
 /// Something drawn with the corgi: a file in its mouth or a keyboard under its paws.
@@ -494,6 +496,8 @@ final class PetBrain {
         case .chat:
             say(mind.needs.food < 0.3 ? lines.hungry : mind.needs.fun < 0.3 ? lines.bored : mind.needs.energy < 0.3 ? lines.sleepy : lines.idle)
             kick(2)
+        case .stare: pass(.stare, "Nhìn chằm chằm vào góc trống")
+        case .lag: pass(.lag, "Đang tải...")
         case .investigate:
             mind.think("Có gì đó lạ lạ")
             let there = spot(in: home, within: max(620 * scale, 420))
@@ -528,6 +532,30 @@ final class PetBrain {
         let unit = max(scale, 0.7), side: CGFloat = position.x < cursor.x ? -1 : 1
         let beside = CGPoint(x: min(max(cursor.x + side * 110 * unit, home.minX), home.maxX), y: min(max(cursor.y - 60 * unit, home.minY), home.maxY))
         begin([.say(seconds > 3_600 ? lines.missed : lines.wokeUp), .go(beside, speed: (mind.traits.clingy > 0.5 ? 620 : 260) * unit, gait: .normal), .pass(mind.species == .cat ? .groom : .beg, "Mừng sếp về", 3)])
+    }
+
+    /// Hurries to the cursor.
+    func come(running: Bool, _ words: [String], then trick: Trick) {
+        guard canGreet, !inScene, let home else { return }
+        if trick != nil { endTrick() }
+        halt()
+        unfinished = nil
+        restTime = 0
+        mind.think("Chạy tới chỗ sếp")
+        let unit = max(scale, 0.7), side: CGFloat = position.x < cursor.x ? -1 : 1
+        let beside = CGPoint(x: min(max(cursor.x + side * 80 * unit, home.minX), home.maxX), y: min(max(cursor.y - 50 * unit, home.minY), home.maxY))
+        begin((words.isEmpty ? [] : [.say(words)]) + [.go(beside, speed: (running ? 760 : 260) * unit, gait: .normal), .pass(trick, "Tìm thấy con trỏ rồi", 2)])
+    }
+
+    /// Caught in the act: a start, and then the most innocent face.
+    func lookInnocent() {
+        if trick != nil { endTrick() }
+        halt()
+        dropPlan()
+        restTime = 0
+        kick(-6)
+        burst(.drop, count: 4, speed: 120, size: 13, gravity: 320)
+        begin([.pass(.poke, "Bị bắt quả tang", 0.8), .pass(.groom, "Giả bộ chải lông", 3)])
     }
 
     // MARK: Errands of several steps
@@ -1309,6 +1337,17 @@ final class PetBrain {
         case .sulk:
             play(.idle)
             direction = 8
+        case .stare:
+            // Into the corner where nobody is.
+            play(.sit)
+            let isLeft = home.map { position.x > $0.midX } ?? false
+            direction = isLeft ? 10 : 6
+        case .lag:
+            play(.walk)
+            if direction == 0 || direction == 8 { direction = 2 }
+            still = 4
+            frame = 4
+            say(lines.lags)
         case .act: break
         case .tumble:
             play(.tumble)
@@ -1697,6 +1736,22 @@ final class PetBrain {
             }
         case .groom, .lounge, .beg:
             if t >= trickLength { endTrick() }
+        case .stare:
+            if trickPhase == 0, t > 3 { trickPhase = 1; say(lines.stares) }
+            if trickPhase == 1, t > 5.4 {
+                // Or is there?
+                trickPhase = 2
+                let away: CGFloat = direction > 8 ? -1 : 1
+                fx.emit(.ghost, at: CGPoint(x: position.x + away * 120 * scale, y: position.y + 80 * scale), velocity: CGVector(dx: away * 14 * scale, dy: 14 * scale), life: 1.6, size: 34 * scale, sway: 6 * scale)
+            }
+            if t > 7.4 { endTrick() }
+        case .lag:
+            every(0.5, dt: dt) { self.fx.emit(.swirl, at: CGPoint(x: self.position.x, y: self.position.y + 108 * self.scale), life: 0.55, size: 24 * self.scale, spin: 9, front: true) }
+            if t > 3.6 {
+                endTrick()
+                kick(-6)
+                say(lines.lagged)
+            }
         case .dig:
             if mind.species == .corgi { every(0.14, dt: dt) { self.throwDirt() } }
             if t >= trickLength {

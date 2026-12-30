@@ -4,8 +4,9 @@ import AppKit
 /// permission; titles and contents are never asked for.
 enum WindowLedges {
     /// Takes some milliseconds with many windows open, so call it off the main thread. `top`: upper edge of the main screen.
-    /// Also tells whether an app fills a whole screen, where the windows are, and where a search bar floats.
-    struct View { var ledges: [Ledge] = [], isFull = false, windows: [FieldMemory.Window] = [], bars: [CGRect] = [] }
+    /// Also tells whether an app fills a whole screen, where the windows are, where a search bar floats,
+    /// and whether the user is about to take a screenshot.
+    struct View { var ledges: [Ledge] = [], isFull = false, windows: [FieldMemory.Window] = [], bars: [CGRect] = []; var isCapturing = false }
     static func current(minimum: CGFloat, top: CGFloat, screens: [CGRect] = []) -> View {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return View() }
         let own = ProcessInfo.processInfo.processIdentifier
@@ -30,8 +31,9 @@ enum WindowLedges {
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: bounds), r.width > 250, r.height > 36, r.height < 900 else { return nil }
             return CGRect(x: r.minX, y: top - r.maxY, width: r.width, height: r.height)
         }
+        let isCapturing = list.contains { $0[kCGWindowOwnerName as String] as? String == "screencaptureui" }
         return View(ledges: Ledge.visible(windows: windows, minimum: minimum), isFull: screens.contains { isFull($0, windows: windows.map(\.frame), bars: bars) },
-                    windows: windows.map { FieldMemory.Window(id: $0.id, frame: $0.frame) }, bars: searches)
+                    windows: windows.map { FieldMemory.Window(id: $0.id, frame: $0.frame) }, bars: searches, isCapturing: isCapturing)
     }
 
     static func isFull(_ screen: CGRect, windows: [CGRect], bars: [CGRect]) -> Bool {

@@ -47,6 +47,20 @@ final class Party {
             }
         }
 
+        /// What the user can do in it, or what it is about.
+        var hint: String {
+            switch self {
+            case .laser: return "Đốm đỏ chạy theo chuột trong 20 giây."
+            case .tug: return "Bấm vào đứa bạn muốn giúp."
+            case .statue: return "Để yên chuột thì chúng lén lại gần, động chuột là đứng hình."
+            case .drama: return "Lăn ra xỉu. Rê chuột lại vỗ về là hết."
+            case .gym: return "Rủ bạn đứng dậy vươn vai, uống nước."
+            case .meeting: return "Họp gấp năm phút, kết luận chẳng đâu vào đâu."
+            case .cool: return "Khoe chiến tích rồi đeo kính râm."
+            default: return title
+            }
+        }
+
         /// Whether these can play it.
         func suits(corgi: Bool, cat: Bool, robot: Bool) -> Bool {
             switch self {

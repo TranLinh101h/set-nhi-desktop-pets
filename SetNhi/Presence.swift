@@ -3,7 +3,7 @@ import Foundation
 /// What the user is up to, worked out from signals the app has anyway: how many keys were pressed,
 /// how long ago anything was touched, and whether some window fills a whole screen.
 final class Presence {
-    enum State: String { case relaxed, typing, idle, away, focusing, watching }
+    enum State: String { case relaxed, typing, idle, away, focusing, watching, calling }
 
     private(set) var state = State.relaxed
     /// Back after a longer absence, with how long it was in seconds.
@@ -14,6 +14,11 @@ final class Presence {
     private var lastKey = 0.0
     private var awaySince: Double?
     private(set) var typingFor = 0.0            // seconds of work in one go
+
+    /// The microphone is in use, see Senses.
+    var isInCall = false
+    /// Seconds since the user left.
+    var awayFor: Double { awaySince.map { now - $0 } ?? 0 }
 
     func pressed(_ count: Int) { keys.append((now, count)); lastKey = now }
 
@@ -30,11 +35,11 @@ final class Presence {
             awaySince = nil
             onReturn(now - since)
         }
-        state = isFocusing ? .focusing : hasFullScreen && now - lastKey > 150 ? .watching : awaySince != nil ? .away : pressed > 7 ? .typing : idle > 50 ? .idle : .relaxed
+        state = isFocusing ? .focusing : isInCall ? .calling : hasFullScreen && now - lastKey > 150 ? .watching : awaySince != nil ? .away : pressed > 7 ? .typing : idle > 50 ? .idle : .relaxed
     }
 
     /// Nobody may move about or say anything.
-    var isQuiet: Bool { state == .focusing || state == .watching }
+    var isQuiet: Bool { state == .focusing || state == .watching || state == .calling }
 }
 
 /// When the user tends to be at the computer: minutes per hour of the week, nothing else.

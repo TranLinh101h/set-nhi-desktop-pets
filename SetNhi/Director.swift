@@ -38,6 +38,8 @@ final class Director {
     private var checkIn = 0.0
     private var remarkedSlot = -1
     private var quietly = false
+    private var now = 0.0
+    private var yawnIn: Double?, yawnReady = 20.0
 
     init(encounters: Encounters, battle: Battle, party: Party) {
         self.encounters = encounters
@@ -65,7 +67,11 @@ final class Director {
     // MARK: Tick
 
     func tick(dt: Double, idle: Double, isFocusing: Bool, hasFullScreen: Bool) {
+        let wasAway = presence.state == .away
+        now += dt
         presence.tick(dt: dt, idle: idle, isFocusing: isFocusing, hasFullScreen: hasFullScreen)
+        // The cat's away... or rather the user.
+        if presence.state == .away, !wasAway { pause = min(pause, .random(in: 4...12)) }
         if presence.isQuiet != quietly {
             quietly = presence.isQuiet
             if quietly { clear() }
@@ -81,6 +87,7 @@ final class Director {
             remark(slot)
         }
         guard !quietly else { return }
+        spreadYawns(dt: dt)
         sparIn -= dt
         if !hasRobot { rogueIn -= dt }          // otherwise Sét Nhí keeps the time, see foeTime()
         guard !isBusy else { return }
@@ -100,7 +107,7 @@ final class Director {
     private func note(_ show: Show) {
         log = (log + [show.name]).suffix(6)
         // The busier the user, the longer the breaks.
-        let calm: ClosedRange<Double> = presence.state == .typing ? 50...110 : presence.state == .away ? 60...140 : 18...46
+        let calm: ClosedRange<Double> = presence.state == .typing ? 50...110 : presence.state == .away && !isAlone ? 60...140 : 18...46
         pause = .random(in: calm)
     }
 
@@ -135,6 +142,14 @@ final class Director {
             case .hide: appeal = tired < 0.25 ? 0 : 0.95
             case .cup: appeal = 0.8
             case .box: appeal = 0.85
+            case .skip, .statue: appeal = tired < 0.3 ? 0 : 0.9
+            case .meeting, .photo, .banana, .cloud, .magic, .copycat: appeal = tired < 0.15 ? 0 : 0.8
+            case .hiccup: appeal = 0.6
+            case .cool: appeal = 0.55
+            // The less they were petted, the worse they faint.
+            case .drama: appeal = 0.35 + 0.6 * (1 - (free.map(\.mind.needs.love).min() ?? 1))
+            // Only when somebody has been sitting for too long, see sense().
+            case .gym: appeal = 0
             }
             list.append((.party(game), appeal))
         }
@@ -146,6 +161,7 @@ final class Director {
             if log.last == show.name { weight = 0 } else if log.contains(show.name) { weight *= 0.3 }
             switch state {
             case .typing: weight *= Self.isCalm(show) ? 0.9 : 0.12
+            case .away where isAlone: weight *= Self.isCalm(show) ? 0.5 : 1.3
             case .away, .idle: weight *= Self.isCalm(show) ? 1.3 : state == .away ? 0.15 : 0.8
             default: break
             }
@@ -158,10 +174,13 @@ final class Director {
         switch show {
         case .duo(let g): return g == .hug || g == .cuddle
         case .meet(let g): return g == .pat || g == .levitate
-        case .party(let g): return g == .cup || g == .box
+        case .party(let g): return [.cup, .box, .meeting, .photo, .hiccup, .copycat, .drama, .cool].contains(g)
         case .spar, .rogue: return false
         }
     }
+
+    /// Nobody is looking: time for mischief, until even that gets boring.
+    private var isAlone: Bool { presence.state == .away && presence.awayFor < 900 }
 
     private var robotIsFree: Bool { encounters.isOn && encounters.robot.canPlay }
 
@@ -217,7 +236,9 @@ final class Director {
 
     /// Somebody is glad.
     private func welcome(after seconds: Double) {
-        guard !quietly, seconds > 240, let pet = pets.filter(\.canGreet).max(by: { $0.mind.traits.clingy < $1.mind.traits.clingy }) else { return }
+        guard !quietly else { return }
+        if isBusy, seconds > 60 { return caught() }
+        guard seconds > 240, let pet = pets.filter(\.canGreet).max(by: { $0.mind.traits.clingy < $1.mind.traits.clingy }) else { return }
         clear()
         pet.greetReturn(after: seconds)
         pause = 14
@@ -228,5 +249,73 @@ final class Director {
         guard slot != remarkedSlot, habits.usuallyLeaves(at: slot), presence.state == .relaxed || presence.state == .typing, !isBusy, !quietly, let pet = pets.first(where: \.canPlay) else { return }
         remarkedSlot = slot
         pet.speak(pet.mind.species == .cat ? ["Giờ này mọi khi ông nghỉ rồi mà?", "Trễ rồi đó, đồ hầu."] : ["Giờ này sếp hay nghỉ rồi đó!", "Nghỉ tay thôi sếp ơi."])
+    }
+
+    /// The user is back in the middle of the mischief.
+    private func caught() {
+        clear()
+        let guilty = pets.filter { $0.canGreet && $0.perch == nil }
+        for pet in guilty { pet.lookInnocent() }
+        guard let pet = guilty.randomElement() else { return }
+        pet.speak(pet.mind.species == .cat ? ["Tụi tui có làm gì đâu.", "Sếp về sớm vậy? Tui đang... dọn nhà."] : ["Ủa sếp về hồi nào vậy?! Tụi em có làm gì đâu!", "Mèo bày ra đó! Em can rồi mà!"])
+        pause = 14
+    }
+
+    // MARK: Little things
+
+    /// One yawns, and soon the other one has to as well.
+    private func spreadYawns(dt: Double) {
+        if let left = yawnIn {
+            yawnIn = left - dt
+            guard left - dt <= 0 else { return }
+            yawnIn = nil
+            guard let next = pets.first(where: { $0.canPlay && $0.trick != .yawn }) else { return }
+            next.run(.yawn)
+            if Int.random(in: 0..<3) == 0 { next.speak(["Tại nó ngáp trước... oáp...", "Lây rồi... oáp..."]) }
+        } else if now > yawnReady, pets.count > 1, pets.contains(where: { $0.trick == .yawn }) {
+            yawnReady = now + 100
+            yawnIn = .random(in: 1.3...2.4)
+        }
+    }
+
+    /// Somebody has a comment on what just happened, or even does something about it.
+    func sense(_ moment: Wits.Moment) {
+        guard !quietly else { return }
+        if moment == .shaken {
+            let quick = pets.filter { $0.canGreet && !$0.isAsleep }
+            guard !battle.isOn, !quick.isEmpty else { return }
+            clear()
+            for (i, pet) in quick.enumerated() { pet.come(running: true, i == 0 ? Wits.lines(moment, for: pet.mind.species) : [], then: .love) }
+            pause = max(pause, 8)
+            return
+        }
+        guard !isBusy else { return }
+        let free = pets.filter(\.canPlay)
+        guard let pet = free.randomElement() else {
+            // No pets around: Sét Nhí has a word for it too.
+            if pets.isEmpty, robotIsFree, let line = Wits.lines(moment, for: .corgi).first { encounters.robot.speak([line.replacingOccurrences(of: "sếp", with: "bạn").replacingOccurrences(of: "Sếp", with: "Bạn")]) }
+            return
+        }
+        let isCat = pet.mind.species == .cat
+        pause = max(pause, 10)
+        func does(_ trick: Trick) { pet.perform(trick, silent: true) }
+        switch moment {
+        case .marathon where party.canPlay(.gym): party.play(.gym); note(.party(.gym)); return
+        case .hammered: does(isCat ? .groom : .balloon)
+        case .mashed: does(isCat ? .roll : .poke)
+        case .restless: does(.dizzy)
+        case .offline: pet.run(isCat ? .groom : .sniff); pet.pop(.offline, size: 34, life: 2.4)
+        case .online: does(.dance)
+        case .callEnded: does(.stretch)
+        case .crowded: does(isCat ? .groom : .dizzy)
+        case .friday, .newYear: does(.dance); for other in free where other !== pet { other.perform(.twerk, silent: true) }; if moment == .newYear { pet.burst([.firework, .popper, .star], count: 10, speed: 230, size: 24) }
+        case .yearEnd: does(isCat ? .groom : .dance); pet.pop(.popper, size: 32, life: 2)
+        case .tet: does(.dance); pet.pop(.envelope, size: 32, life: 2.2)
+        case .lunch: does(.beg)
+        case .monday, .lateNight: does(.yawn)
+        case .weekend: does(isCat ? .lounge : .beg)
+        default: break
+        }
+        pet.speak(Wits.lines(moment, for: pet.mind.species))
     }
 }

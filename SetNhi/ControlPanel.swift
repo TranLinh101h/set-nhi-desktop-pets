@@ -4,7 +4,7 @@ import SwiftUI
 @MainActor
 final class Settings: ObservableObject {
     static let sizes: [(title: String, scale: Double)] = [("Tí hon", 0.35), ("Bé", 0.5), ("Nhỏ", 0.75), ("Vừa", 1), ("To", 1.35), ("Siêu to", 1.8)]
-    private enum Key { static let scale = "scale", talk = "talk", autoForms = "autoForms", react = "react", remind = "remind", foes = "foes", breakEvery = "breakEvery", wins = "wins", shootDeletes = "shootDeletes", watchServers = "watchServers", robot = "robot", corgi = "corgi", cat = "cat", follow = "follow", beaten = "beaten", restful = "restful", makesWay = "makesWay" }
+    private enum Key { static let scale = "scale", talk = "talk", autoForms = "autoForms", react = "react", remind = "remind", foes = "foes", breakEvery = "breakEvery", wins = "wins", shootDeletes = "shootDeletes", watchServers = "watchServers", robot = "robot", corgi = "corgi", cat = "cat", follow = "follow", beaten = "beaten", restful = "restful", makesWay = "makesWay", hidesFromShots = "hidesFromShots" }
     private let defaults = UserDefaults.standard
 
     @Published var scale: Double { didSet { defaults.set(scale, forKey: Key.scale); onChange() } }
@@ -23,6 +23,8 @@ final class Settings: ObservableObject {
     @Published var restful: Bool { didSet { defaults.set(restful, forKey: Key.restful); onChange() } }
     /// Nobody stands where the user types.
     @Published var makesWay: Bool { didSet { defaults.set(makesWay, forKey: Key.makesWay); onChange() } }
+    /// Nobody is in the picture when the user takes a screenshot.
+    @Published var hidesFromShots: Bool { didSet { defaults.set(hidesFromShots, forKey: Key.hidesFromShots); onChange() } }
     @Published var reminders: [Reminders.Item] = []
     @Published var shootDeletes: Bool { didSet { defaults.set(shootDeletes, forKey: Key.shootDeletes); onChange() } }
     @Published var watchServers: Bool { didSet { defaults.set(watchServers, forKey: Key.watchServers); onChange() } }
@@ -77,7 +79,7 @@ final class Settings: ObservableObject {
     var loginItem: (get: () -> Bool, set: (Bool) -> Void) = ({ false }, { _ in })
 
     init() {
-        defaults.register(defaults: [Key.scale: 1.0, Key.talk: true, Key.autoForms: true, Key.react: true, Key.remind: true, Key.foes: true, Key.shootDeletes: true, Key.watchServers: true, Key.robot: true, Key.corgi: true, Key.cat: true, Key.restful: true, Key.makesWay: true])
+        defaults.register(defaults: [Key.scale: 1.0, Key.talk: true, Key.autoForms: true, Key.react: true, Key.remind: true, Key.foes: true, Key.shootDeletes: true, Key.watchServers: true, Key.robot: true, Key.corgi: true, Key.cat: true, Key.restful: true, Key.makesWay: true, Key.hidesFromShots: true])
         scale = defaults.double(forKey: Key.scale)
         talk = defaults.bool(forKey: Key.talk)
         autoForms = defaults.bool(forKey: Key.autoForms)
@@ -89,6 +91,7 @@ final class Settings: ObservableObject {
         beaten = defaults.integer(forKey: Key.beaten)
         restful = defaults.bool(forKey: Key.restful)
         makesWay = defaults.bool(forKey: Key.makesWay)
+        hidesFromShots = defaults.bool(forKey: Key.hidesFromShots)
         shootDeletes = defaults.bool(forKey: Key.shootDeletes)
         watchServers = defaults.bool(forKey: Key.watchServers)
         robot = defaults.bool(forKey: Key.robot)
@@ -286,12 +289,10 @@ struct ControlPanel: View {
             }
             heroPart
             section("Trò chơi chung", isOn: !settings.follow) {
-                ForEach(Party.Game.allCases.filter { $0.suits(corgi: settings.corgi, cat: settings.cat, robot: settings.robot) }, id: \.self) { game in
-                    wide(game.title) { settings.playParty(game) }
-                        .help(game == .laser ? "Đốm đỏ chạy theo chuột trong 20 giây." : game == .tug ? "Bấm vào đứa bạn muốn giúp." : game.title)
-                }
+                games(Party.Game.classic)
                 if settings.chosen == .corgi, settings.corgi { wide(settings.hasStash ? "Đào xương" : "Chôn xương") { settings.runErrand(settings.hasStash ? .digUp : .bury) } }
             }
+            section("Tấu hài", isOn: !settings.follow) { games(Party.Game.comedy) }
             section("Chơi với Sét Nhí", isOn: settings.robot && !settings.follow) {
                 ForEach(Encounters.Game.allCases.filter { ($0.suits(.corgi) && settings.corgi) || ($0.suits(.cat) && settings.cat) }, id: \.self) { game in
                     wide(game.title) { settings.playWithRobot(game) }
@@ -393,6 +394,12 @@ struct ControlPanel: View {
         }
     }
 
+    private func games(_ list: [Party.Game]) -> some View {
+        ForEach(list.filter { $0.suits(corgi: settings.corgi, cat: settings.cat, robot: settings.robot) }, id: \.self) { game in
+            wide(game.title) { settings.playParty(game) }.help(game.hint)
+        }
+    }
+
     private var focusPart: some View {
         HStack(spacing: 6) {
             if let end = settings.focusEnds {
@@ -457,14 +464,16 @@ struct ControlPanel: View {
                 row("Tự làm trò", $settings.autoForms)
                     .help("Robot tự biến hình, thú cưng tự diễn trò.")
                 row("Để ý thao tác", $settings.react)
-                    .help("Kéo file, gõ phím, mở app, cắm sạc... Chỉ đếm số phím, không đọc nội dung.")
+                    .help("Kéo file, gõ phím, mở app, rớt mạng, lắc chuột... Chỉ đếm số phím, không đọc nội dung.")
                 row("Nói chuyện", $settings.talk)
                 row("Bug ghé chơi", $settings.foes)
                     .help("Bug và người máy tự xuất hiện, vài phút một lần.")
-                row("Im khi xem phim", $settings.restful)
-                    .help("Khi xem phim hay trình chiếu, cả bọn nằm im trong góc.")
+                row("Im khi xem, họp", $settings.restful)
+                    .help("Khi xem phim, trình chiếu hay đang dùng micro để họp, cả bọn nằm im trong góc.")
                 row("Né ô nhập liệu", $settings.makesWay)
                     .help(settings.canShoot ? "Cả bọn không đứng lên chỗ bạn gõ chữ. Chỉ hỏi vị trí ô, không đọc nội dung." : "Đang đoán theo chỗ bạn bấm chuột. Bật quyền Trợ năng thì né chính xác từng ô.")
+                row("Trốn khi chụp hình", $settings.hidesFromShots)
+                    .help("Mở công cụ chụp màn hình (⌘⇧4, ⌘⇧5) là cả bọn tàng hình, để ảnh sạch.")
                 row("Corgi theo chuột", $settings.follow)
                 row("Bắn chữ khi xoá", $settings.shootDeletes)
                 row("Theo dõi server", $settings.watchServers)

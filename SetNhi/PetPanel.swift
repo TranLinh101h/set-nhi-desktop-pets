@@ -80,8 +80,16 @@ class PetPanel: NSPanel {
             placeBubble(feet: feet)
         }
         // On its way off a text field it does not hide what is there.
-        let alpha: CGFloat = brain.isDodging ? 0.3 : 1
+        let alpha: CGFloat = Self.isCamouflaged ? 0 : brain.isDodging ? 0.3 : 1
         if alphaValue != alpha { alphaValue = alpha }
+    }
+
+    /// Nobody can be seen, because the user is taking a screenshot.
+    static var isCamouflaged = false {
+        didSet {
+            guard isCamouflaged != oldValue else { return }
+            for window in NSApp.windows where window is PetPanel || window is GhostPanel || window is BallPanel { window.alphaValue = isCamouflaged ? 0 : 1 }
+        }
     }
 
     /// Text fields on the screen, which a bubble must not cover.

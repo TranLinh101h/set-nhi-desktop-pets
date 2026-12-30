@@ -23,6 +23,8 @@ extension Party {
     private var actors: [PetBrain] { cast.compactMap { $0 as? PetBrain } }
     private var robotPlays: Bool { cast.contains { $0 === robot } }
     private var icon: CGFloat { 40 * max(scale, 0.6) }
+    /// Back and forth between -1 and 1.
+    private func wave(_ speed: Double, _ t: Double? = nil) -> CGFloat { CGFloat(sin((t ?? total) * speed)) }
 
     /// A place for a group of this width that fits into the free part of the screen.
     private func middle(width: CGFloat, near p: CGPoint) -> CGPoint {
@@ -65,7 +67,8 @@ extension Party {
             count = 0
             return enter(1)
         }
-        toys = time < 11.4 || step == 1 ? [Toy(kind: .agenda, position: CGPoint(x: robot.position.x - 34 * scale, y: robot.position.y + 74 * scale + 2 * scale * sin(CGFloat(total) * 3)), size: icon, angle: 0.06 * sin(CGFloat(total) * 2))] : []
+        let paper = CGPoint(x: robot.position.x - 34 * scale, y: robot.position.y + (74 + 2 * wave(3)) * scale)
+        toys = [Toy(kind: .agenda, position: paper, size: icon, angle: 0.06 * wave(2))]
         let speaks = time > 7.4 ? 9 : Int((time - 2.5) / 2.4)
         robot.pose(time > 10.6 ? .dance : .idle, facingLeft: true)
         for (i, pet) in pets.enumerated() {
@@ -113,7 +116,8 @@ extension Party {
             return enter(1)
         }
         let isShot = time > 2.7, falls = act == 2 && time > 3.6
-        toys = [Toy(kind: .camera, position: CGPoint(x: from.x, y: from.y + icon * (falls ? 0.42 : 0.62)), size: icon * 1.15 * (isShot && time < 2.85 ? 1.2 : 1), angle: falls ? -1.4 * CGFloat(min(1, (time - 3.6) / 0.3)) : 0.04 * sin(CGFloat(total) * 5))]
+        let tilt: CGFloat = falls ? -1.4 * CGFloat(min(1, (time - 3.6) / 0.3)) : 0.04 * wave(5), body: CGFloat = icon * (isShot && time < 2.85 ? 1.38 : 1.15)
+        toys = [Toy(kind: .camera, position: CGPoint(x: from.x, y: from.y + icon * (falls ? 0.42 : 0.62)), size: body, angle: tilt)]
         for who in cast {
             guard let pet = who as? PetBrain else {
                 robot.pose(act == 2 && isShot ? .dance : .idle, facingLeft: false)
@@ -175,14 +179,16 @@ extension Party {
             pull = 0
             return enter(1)
         }
-        let period = 0.96, high = 116 * scale, low = -38 * scale
+        let period = 0.96, high: CGFloat = 116 * scale, low: CGFloat = -38 * scale
         /// Hands of the two at the ends.
-        func swing(_ phase: Double) { rope = Rope(from: CGPoint(x: robot.position.x + 26 * scale, y: robot.position.y + 40 * scale), to: CGPoint(x: cat.position.x - 24 * scale, y: cat.position.y + 40 * scale), knot: nil, bow: (high + low) / 2 + (high - low) / 2 * cos(phase)) }
+        func swing(_ bow: CGFloat) {
+            rope = Rope(from: CGPoint(x: robot.position.x + 26 * scale, y: robot.position.y + 40 * scale), to: CGPoint(x: cat.position.x - 24 * scale, y: cat.position.y + 40 * scale), knot: nil, bow: bow)
+        }
         switch step {
         case 1:
             // Overhead at the beginning of a turn, under the feet in the middle of it.
             let turn = time / period, phase = turn.truncatingRemainder(dividingBy: 1)
-            swing(turn * 2 * .pi)
+            swing((high + low) / 2 + (high - low) / 2 * CGFloat(cos(turn * 2 * Double.pi)))
             robot.pose(.idle, facingLeft: false, at: CGPoint(x: spot.x - gap, y: spot.y))
             cat.act(.beg, facingRight: false, at: CGPoint(x: spot.x + gap, y: spot.y))
             let fails = Int(turn) >= act, air = CGFloat((phase - 0.22) / 0.56)
@@ -209,7 +215,7 @@ extension Party {
             enter(2)
         case 2:
             // The rope hangs around it.
-            rope = time < 0.8 ? Rope(from: CGPoint(x: robot.position.x + 26 * scale, y: robot.position.y + 40 * scale), to: CGPoint(x: cat.position.x - 24 * scale, y: cat.position.y + 40 * scale), knot: nil, bow: low) : nil
+            if time < 0.8 { swing(low) } else { rope = nil }
             dog.act(time < 1 ? .tumble : .dizzy, facingRight: true)
             robot.pose(time > 1 ? .dance : .idle, facingLeft: false)
             cat.act(time > 1.2 ? .roll : .shock, facingRight: false)
@@ -331,7 +337,8 @@ extension Party {
         let target = CGPoint(x: victim.position.x, y: victim.position.y + victim.lift + above), blend = CGFloat(1 - exp(-dt * (step == 5 ? 0 : 2.6)))
         dot = CGPoint(x: dot.x + (target.x - dot.x) * blend, y: dot.y + (target.y - dot.y) * blend)
         let isOver = abs(dot.x - victim.position.x) < 40 * scale, rains = isOver && (step == 2 || step == 4 || (step == 1 && time > 1.6))
-        toys = [Toy(kind: .cloud, position: CGPoint(x: dot.x, y: dot.y + 3 * scale * sin(CGFloat(total) * 3)), size: size * (step == 5 ? 1 - 0.3 * CGFloat(time / 0.6) : 1), opacity: step == 5 ? CGFloat(max(0, 1 - time / 0.6)) : min(1, CGFloat(total) / 0.5))]
+        let fade = step == 5 ? CGFloat(max(0, 1 - time / 0.6)) : CGFloat(min(1, total / 0.5))
+        toys = [Toy(kind: .cloud, position: CGPoint(x: dot.x, y: dot.y + 3 * scale * wave(3)), size: step == 5 ? size * (0.7 + 0.3 * fade) : size, opacity: fade)]
         if rains {
             every(0.055) { victim.fx.emit(.drop, at: CGPoint(x: dot.x + .random(in: -30...30) * scale, y: dot.y - 24 * scale), velocity: CGVector(dx: 0, dy: -260 * scale), life: 0.36, size: .random(in: 9...13) * max(scale, 0.7), front: true) }
         }
@@ -479,8 +486,9 @@ extension Party {
         case 2:
             // Gone. Only the hat is left.
             star.curtain = .greatestFiniteMagnitude
-            star.act(.idle, facingRight: true)
-            toys = [Toy(kind: .hat, position: CGPoint(x: from.x, y: from.y + size * 0.36), size: size, angle: time > 3.6 ? 0.12 * sin(CGFloat(time) * 22) : 0)]
+            let way = CGFloat(min(time / 5, 1))
+            star.act(.idle, facingRight: true, at: CGPoint(x: from.x + (robot.position.x + 6 * scale - from.x) * way, y: from.y + (robot.position.y - from.y) * way))
+            toys = [Toy(kind: .hat, position: CGPoint(x: from.x, y: from.y + size * 0.36), size: size, angle: time > 3.6 ? 0.12 * wave(22, time) : 0 as CGFloat)]
             robot.pose(time > 2.2 && time < 4.4 ? .idle : .dance, facingLeft: false)
             audience?.act(time < 1.2 ? .shock : .idle, facingRight: false)
             at(0.5, 0) { say(robot, ["Ta-da! Biến mất rồi!", "Thấy chưa! Thấy chưa!"]) }
@@ -509,7 +517,8 @@ extension Party {
             star.act(time < 1 ? .tumble : .dizzy, facingRight: true)
             audience?.act(time > 0.6 ? .roll : .shock, facingRight: false)
             robot.pose(.idle, facingLeft: false)
-            toys = time < 2.8 ? [Toy(kind: .hat, position: CGPoint(x: robot.position.x, y: robot.position.y + 84 * scale + 3 * scale * sin(CGFloat(time) * 9)), size: size, angle: 0.25)] : []
+            let top = CGPoint(x: robot.position.x, y: robot.position.y + (84 + 3 * wave(9, time)) * scale)
+            toys = time < 2.8 ? [Toy(kind: .hat, position: top, size: size, angle: 0.25)] : []
             at(0.9, 0) { say(robot, ["Đúng như... kịch bản.", "Đó! Ảo thuật mà! Đau thiệt!"]) }
             at(2.6, 1) { say(star, ["Em thấy pate ở bên kia...", "Lần sau cho em nghỉ phép."]) }
             if time > 4.6 { everyoneHadFun(0.14); finish() }
@@ -701,7 +710,8 @@ extension Party {
             let p = CGFloat(min(max(time - 1.4, 0) / 2.2, 1)), high = min(190 * scale, max(70 * scale, area.maxY + 90 * scale - eyes.y))
             star.freeze(.sit, at: 0, way: 0)
             fan?.act(time > 2.4 ? .shock : .sit, facingRight: false)
-            if time > 1.4 { toys = [Toy(kind: .shades, position: CGPoint(x: eyes.x, y: eyes.y + high * (1 - p)), size: size, angle: 0.10 * sin(CGFloat(time) * 5) * (1 - p))] }
+            let left = 1 - p, tilt = 0.10 * wave(5, time) * left
+            if time > 1.4 { toys = [Toy(kind: .shades, position: CGPoint(x: eyes.x, y: eyes.y + high * left), size: size, angle: tilt)] }
             guard p >= 1 else { return }
             star.flash()
             star.burst([.sparkle, .note], count: 8, speed: 190)
@@ -751,7 +761,8 @@ extension Party {
             count = 0
             enter(2)
         default:
-            toys = [Toy(kind: .water, position: CGPoint(x: spot.x, y: spot.y + (112 + 4 * sin(CGFloat(time) * 4)) * scale), size: icon * 1.1)]
+            let glass = CGPoint(x: spot.x, y: spot.y + (112 + 4 * wave(4, time)) * scale)
+            toys = [Toy(kind: .water, position: glass, size: icon * 1.1)]
             for who in cast { who.celebrate(facingRight: true) }
             at(0.1, 0) { say(coach, ["Xong! Giờ uống miếng nước nha sếp.", "Giỏi lắm! Thưởng sếp ly nước!"]) }
             if time > 3 { everyoneHadFun(0.12); finish() }
